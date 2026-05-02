@@ -4,8 +4,153 @@ import math
 
 app = Flask(__name__)
 
+class Physics3D:
+    GRAVITY = 9.8
+    BALL_RADIUS = 0.11
+    AIR_DENSITY = 1.225
+    DRAG_COEFFICIENT = 0.47
+    BALL_MASS = 0.45
+    
+    def __init__(self):
+        self.reset()
+    
+    def reset(self):
+        self.position = {'x': 0, 'y': 0, 'z': 0}
+        self.velocity = {'x': 0, 'y': 0, 'z': 0}
+        self.acceleration = {'x': 0, 'y': 0, 'z': 0}
+        self.time = 0
+        self.trajectory = []
+    
+    def set_initial_conditions(self, position, velocity):
+        self.position = position.copy()
+        self.velocity = velocity.copy()
+        self.time = 0
+        self.trajectory = []
+    
+    def calculate_drag_force(self):
+        speed = math.sqrt(self.velocity['x']**2 + self.velocity['y']**2 + self.velocity['z']**2)
+        if speed < 0.001:
+            return {'x': 0, 'y': 0, 'z': 0}
+        
+        cross_sectional_area = math.pi * self.BALL_RADIUS**2
+        drag_magnitude = 0.5 * self.AIR_DENSITY * speed**2 * self.DRAG_COEFFICIENT * cross_sectional_area
+        
+        drag_force = {
+            'x': -drag_magnitude * self.velocity['x'] / speed,
+            'y': -drag_magnitude * self.velocity['y'] / speed,
+            'z': -drag_magnitude * self.velocity['z'] / speed
+        }
+        
+        return drag_force
+    
+    def update(self, dt):
+        drag_force = self.calculate_drag_force()
+        
+        self.acceleration = {
+            'x': drag_force['x'] / self.BALL_MASS,
+            'y': drag_force['y'] / self.BALL_MASS,
+            'z': -self.GRAVITY + drag_force['z'] / self.BALL_MASS
+        }
+        
+        self.velocity['x'] += self.acceleration['x'] * dt
+        self.velocity['y'] += self.acceleration['y'] * dt
+        self.velocity['z'] += self.acceleration['z'] * dt
+        
+        self.position['x'] += self.velocity['x'] * dt
+        self.position['y'] += self.velocity['y'] * dt
+        self.position['z'] += self.velocity['z'] * dt
+        
+        self.time += dt
+        
+        if self.position['z'] <= 0:
+            self.position['z'] = 0
+            return False
+        
+        return True
+    
+    def simulate_trajectory(self, initial_position, initial_velocity, max_time=5.0, dt=0.02):
+        self.set_initial_conditions(initial_position, initial_velocity)
+        self.trajectory = []
+        
+        while self.time < max_time and self.position['z'] >= 0:
+            self.trajectory.append({
+                'x': round(self.position['x'], 4),
+                'y': round(self.position['y'], 4),
+                'z': round(self.position['z'], 4),
+                'vx': round(self.velocity['x'], 4),
+                'vy': round(self.velocity['y'], 4),
+                'vz': round(self.velocity['z'], 4),
+                'time': round(self.time, 4),
+                'progress': min(1.0, self.position['y'] / 11.0)
+            })
+            
+            if not self.update(dt):
+                break
+        
+        return self.trajectory
+
+class GoalLineChecker:
+    GOAL_WIDTH = 7.32
+    GOAL_HEIGHT = 2.44
+    BALL_RADIUS = 0.11
+    GOAL_LINE_Y = 11.0
+    
+    @classmethod
+    def is_ball_fully_over_goal_line(cls, ball_position):
+        ball_front_y = ball_position['y'] + cls.BALL_RADIUS
+        return ball_front_y > cls.GOAL_LINE_Y
+    
+    @classmethod
+    def is_ball_in_goal_area(cls, ball_position):
+        ball_left_x = ball_position['x'] - cls.BALL_RADIUS
+        ball_right_x = ball_position['x'] + cls.BALL_RADIUS
+        ball_bottom_z = ball_position['z'] - cls.BALL_RADIUS
+        ball_top_z = ball_position['z'] + cls.BALL_RADIUS
+        
+        goal_left_x = -cls.GOAL_WIDTH / 2
+        goal_right_x = cls.GOAL_WIDTH / 2
+        goal_bottom_z = 0
+        goal_top_z = cls.GOAL_HEIGHT
+        
+        ball_fully_in_width = (ball_left_x >= goal_left_x and 
+                               ball_right_x <= goal_right_x)
+        ball_fully_in_height = (ball_bottom_z >= goal_bottom_z and 
+                                ball_top_z <= goal_top_z)
+        
+        return ball_fully_in_width and ball_fully_in_height
+    
+    @classmethod
+    def check_goal(cls, ball_position):
+        if not cls.is_ball_fully_over_goal_line(ball_position):
+            return False, "球未完全越过门线"
+        
+        if not cls.is_ball_in_goal_area(ball_position):
+            return False, "球未在球门范围内"
+        
+        return True, "球进了！"
+    
+    @classmethod
+    def check_hit_post_or_crossbar(cls, ball_position):
+        goal_left_x = -cls.GOAL_WIDTH / 2
+        goal_right_x = cls.GOAL_WIDTH / 2
+        goal_top_z = cls.GOAL_HEIGHT
+        
+        ball_left_x = ball_position['x'] - cls.BALL_RADIUS
+        ball_right_x = ball_position['x'] + cls.BALL_RADIUS
+        ball_top_z = ball_position['z'] + cls.BALL_RADIUS
+        
+        if abs(ball_left_x - goal_left_x) < 0.05 or abs(ball_right_x - goal_right_x) < 0.05:
+            return True, "击中门柱"
+        
+        if abs(ball_top_z - goal_top_z) < 0.05:
+            return True, "击中横梁"
+        
+        return False, ""
+
 class PenaltyGame:
     def __init__(self):
+        self.physics = Physics3D()
+        self.goal_checker = GoalLineChecker()
         self.reset()
     
     def reset(self):
@@ -28,6 +173,7 @@ class PenaltyGame:
         self.is_saving = False
         self.result = None
         self.message = ""
+        self.ball_trajectory = []
     
     def set_mode(self, mode):
         self.mode = mode
@@ -59,73 +205,113 @@ class PenaltyGame:
         self.power = max(min_power, min(max_power, power))
         return self.power
     
-    def calculate_ball_trajectory(self, power, target_x, target_y):
+    def calculate_ball_trajectory(self, power, target_x, target_z):
         self.power = power
         self.target_x = target_x
-        self.target_y = target_y
+        self.target_y = target_z
         
-        angle_rad = math.atan2(target_y, target_x)
-        self.angle = math.degrees(angle_rad)
+        speed = 10 + (power / 100) * 25
         
-        distance = 7.32
-        time_to_goal = (distance * 10) / (power * 1.5)
+        distance_to_goal = 11.0
+        goal_height = 2.44
         
-        trajectory = []
-        steps = 50
-        for i in range(steps + 1):
-            t = (i / steps) * time_to_goal
-            progress = i / steps
+        initial_position = {'x': 0, 'y': 0, 'z': 0.11}
+        
+        target_x_m = (target_x / 100) * 3.66
+        target_z_m = (target_z / 100) * 2.44
+        
+        time_estimate = distance_to_goal / speed
+        
+        angle_x_rad = math.atan2(target_x_m, distance_to_goal)
+        angle_z_rad = math.atan2(target_z_m, distance_to_goal)
+        
+        vx = speed * math.sin(angle_x_rad)
+        vy = speed * math.cos(angle_x_rad) * math.cos(angle_z_rad)
+        vz = speed * math.sin(angle_z_rad) + 0.5 * 9.8 * time_estimate
+        
+        initial_velocity = {'x': vx, 'y': vy, 'z': vz}
+        
+        trajectory = self.physics.simulate_trajectory(initial_position, initial_velocity)
+        
+        self.ball_trajectory = trajectory
+        
+        final_position = trajectory[-1] if trajectory else initial_position
+        
+        mapped_trajectory = []
+        for point in trajectory:
+            mapped_x = (point['x'] / 3.66) * 100
+            mapped_y = (point['y'] / 11.0) * 100
+            mapped_z = (point['z'] / 2.44) * 100
             
-            x = progress * 100
-            y = target_x * progress
-            z = target_y * progress + (progress * (1 - progress)) * (power / 20) * 10
-            
-            trajectory.append({
-                "x": round(x, 2),
-                "y": round(y, 2),
-                "z": round(z, 2),
-                "progress": progress
+            mapped_trajectory.append({
+                "x": round(mapped_x, 2),
+                "y": round(mapped_y, 2),
+                "z": round(mapped_z, 2),
+                "progress": round(point['progress'], 4),
+                "time": round(point['time'], 4)
             })
         
-        final_x = target_x
-        final_z = target_y
+        final_mapped_x = (final_position['x'] / 3.66) * 100
+        final_mapped_z = (final_position['z'] / 2.44) * 100
+        
+        time_to_goal = 0
+        for point in trajectory:
+            if point['y'] >= 11.0:
+                time_to_goal = point['time']
+                break
+        
+        if time_to_goal == 0 and trajectory:
+            time_to_goal = trajectory[-1]['time']
         
         return {
-            "trajectory": trajectory,
-            "final_position": {"x": final_x, "z": final_z},
+            "trajectory": mapped_trajectory,
+            "final_position": {
+                "x": round(final_mapped_x, 2),
+                "z": round(final_mapped_z, 2),
+                "real_x": round(final_position['x'], 4),
+                "real_y": round(final_position['y'], 4),
+                "real_z": round(final_position['z'], 4)
+            },
             "power": power,
-            "time_to_goal": time_to_goal
+            "time_to_goal": round(time_to_goal, 4),
+            "initial_velocity": {
+                "x": round(vx, 4),
+                "y": round(vy, 4),
+                "z": round(vz, 4)
+            }
         }
     
     def ai_goalie_save(self, ball_target_x, ball_target_z):
         reaction_time = random.uniform(0.2, 0.5)
-        max_dive_distance = 60
+        max_dive_distance = 80
         
         direction_x = random.uniform(-1, 1)
         direction_y = random.uniform(-0.5, 0.5)
         
-        prediction_error = random.uniform(-20, 20)
+        prediction_error = random.uniform(-25, 25)
         target_guess_x = ball_target_x + prediction_error
         
         dive_distance = min(max_dive_distance, abs(target_guess_x))
         dive_direction = 1 if target_guess_x > 0 else -1
         
         self.goalie_x = dive_direction * dive_distance
-        self.goalie_y = direction_y * 30
+        self.goalie_y = direction_y * 40
         
-        save_radius = 25
-        distance_to_ball = math.sqrt(
-            (self.goalie_x - ball_target_x) ** 2 +
-            (self.goalie_y - ball_target_z) ** 2
-        )
+        save_radius = 45
+        goalie_width = 35
+        goalie_height = 50
         
-        is_saved = distance_to_ball < save_radius
+        dx = abs(self.goalie_x - ball_target_x)
+        dy = abs(self.goalie_y - ball_target_z)
+        
+        is_saved = (dx < save_radius and dy < save_radius)
         
         return {
             "goalie_x": self.goalie_x,
             "goalie_y": self.goalie_y,
             "is_saved": is_saved,
-            "distance_to_ball": round(distance_to_ball, 2),
+            "distance_to_ball_x": round(dx, 2),
+            "distance_to_ball_y": round(dy, 2),
             "save_radius": save_radius
         }
     
@@ -145,36 +331,64 @@ class PenaltyGame:
         self.goalie_y = dive_y
         return {"goalie_x": dive_x, "goalie_y": dive_y}
     
-    def check_goal(self, ball_x, ball_z, is_saved):
-        goal_width_left = -50
-        goal_width_right = 50
-        goal_height_bottom = 0
-        goal_height_top = 80
-        
-        is_on_target = (goal_width_left <= ball_x <= goal_width_right and
-                       goal_height_bottom <= ball_z <= goal_height_top)
-        
-        if not is_on_target:
-            return {"result": "miss", "message": "偏出了！"}
-        elif is_saved:
+    def check_goal(self, final_position, is_saved, trajectory):
+        if is_saved:
             return {"result": "saved", "message": "被门将扑出！"}
+        
+        real_x = final_position.get('real_x', 0)
+        real_y = final_position.get('real_y', 0)
+        real_z = final_position.get('real_z', 0)
+        
+        ball_position = {'x': real_x, 'y': real_y, 'z': real_z}
+        
+        hit_post, post_message = self.goal_checker.check_hit_post_or_crossbar(ball_position)
+        
+        goal_line_crossed = False
+        for point in trajectory:
+            if point['y'] >= 11.0:
+                point_3d = {
+                    'x': (point['x'] / 100) * 3.66,
+                    'y': (point['y'] / 100) * 11.0,
+                    'z': (point['z'] / 100) * 2.44
+                }
+                if self.goal_checker.is_ball_fully_over_goal_line(point_3d):
+                    goal_line_crossed = True
+                    break
+        
+        if hit_post:
+            return {"result": "miss", "message": post_message + "！"}
+        
+        if not goal_line_crossed:
+            if real_z <= 0.05:
+                return {"result": "miss", "message": "球落地了！"}
+            else:
+                return {"result": "miss", "message": "球未越过门线！"}
+        
+        is_goal, goal_message = self.goal_checker.check_goal(ball_position)
+        
+        if is_goal:
+            return {"result": "goal", "message": goal_message}
         else:
-            return {"result": "goal", "message": "球进了！"}
+            if real_z > 2.44:
+                return {"result": "miss", "message": "高出横梁！"}
+            elif abs(real_x) > 3.66:
+                return {"result": "miss", "message": "偏出球门！"}
+            else:
+                return {"result": "miss", "message": "未在球门范围内！"}
     
     def player_shoot(self, hold_time, target_x, target_y):
         power = self.calculate_power(hold_time)
         trajectory = self.calculate_ball_trajectory(power, target_x, target_y)
         goalie_result = self.ai_goalie_save(target_x, target_y)
         
-        ball_final_x = trajectory["final_position"]["x"]
-        ball_final_z = trajectory["final_position"]["z"]
+        final_position = trajectory["final_position"]
         is_saved = goalie_result["is_saved"]
         
-        goal_result = self.check_goal(ball_final_x, ball_final_z, is_saved)
+        goal_result = self.check_goal(final_position, is_saved, trajectory["trajectory"])
         
         if goal_result["result"] == "goal":
             self.player_score += 1
-        elif self.mode == "player":
+        else:
             self.goalie_score += 1
         
         self.result = goal_result["result"]
@@ -203,23 +417,20 @@ class PenaltyGame:
         
         self.human_goalie_save(dive_x, dive_y)
         
-        save_radius = 25
-        distance_to_ball = math.sqrt(
-            (self.goalie_x - target_x) ** 2 +
-            (self.goalie_y - target_y) ** 2
-        )
+        save_radius = 45
+        dx = abs(self.goalie_x - target_x)
+        dy = abs(self.goalie_y - target_y)
         
-        is_saved = distance_to_ball < save_radius
+        is_saved = (dx < save_radius and dy < save_radius)
         
-        ball_final_x = trajectory["final_position"]["x"]
-        ball_final_z = trajectory["final_position"]["z"]
+        final_position = trajectory["final_position"]
         
-        goal_result = self.check_goal(ball_final_x, ball_final_z, is_saved)
+        goal_result = self.check_goal(final_position, is_saved, trajectory["trajectory"])
         
-        if goal_result["result"] == "goal":
-            self.goalie_score += 1
-        else:
+        if is_saved:
             self.player_score += 1
+        else:
+            self.goalie_score += 1
         
         self.result = "saved" if is_saved else goal_result["result"]
         self.message = "成功扑救！" if is_saved else goal_result["message"]
@@ -232,7 +443,9 @@ class PenaltyGame:
             "goalie_y": self.goalie_y,
             "ai_shot": ai_shot,
             "is_saved": is_saved,
-            "distance_to_ball": round(distance_to_ball, 2),
+            "distance_to_ball_x": round(dx, 2),
+            "distance_to_ball_y": round(dy, 2),
+            "save_radius": save_radius,
             "result": self.result,
             "message": self.message,
             "player_score": self.player_score,
