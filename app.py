@@ -102,22 +102,18 @@ class GoalLineChecker:
     
     @classmethod
     def is_ball_in_goal_area(cls, ball_position):
-        ball_left_x = ball_position['x'] - cls.BALL_RADIUS
-        ball_right_x = ball_position['x'] + cls.BALL_RADIUS
-        ball_bottom_z = ball_position['z'] - cls.BALL_RADIUS
-        ball_top_z = ball_position['z'] + cls.BALL_RADIUS
-        
         goal_left_x = -cls.GOAL_WIDTH / 2
         goal_right_x = cls.GOAL_WIDTH / 2
         goal_bottom_z = 0
         goal_top_z = cls.GOAL_HEIGHT
         
-        ball_fully_in_width = (ball_left_x >= goal_left_x and 
-                               ball_right_x <= goal_right_x)
-        ball_fully_in_height = (ball_bottom_z >= goal_bottom_z and 
-                                ball_top_z <= goal_top_z)
+        ball_center_x = ball_position['x']
+        ball_center_z = ball_position['z']
         
-        return ball_fully_in_width and ball_fully_in_height
+        ball_in_width = (goal_left_x < ball_center_x < goal_right_x)
+        ball_in_height = (goal_bottom_z < ball_center_z < goal_top_z)
+        
+        return ball_in_width and ball_in_height
     
     @classmethod
     def check_goal(cls, ball_position):
@@ -137,12 +133,23 @@ class GoalLineChecker:
         
         ball_left_x = ball_position['x'] - cls.BALL_RADIUS
         ball_right_x = ball_position['x'] + cls.BALL_RADIUS
+        ball_bottom_z = ball_position['z'] - cls.BALL_RADIUS
         ball_top_z = ball_position['z'] + cls.BALL_RADIUS
         
-        if abs(ball_left_x - goal_left_x) < 0.05 or abs(ball_right_x - goal_right_x) < 0.05:
+        hit_left_post = (ball_left_x <= goal_left_x <= ball_right_x and
+                        ball_bottom_z <= goal_top_z and
+                        ball_top_z >= 0)
+        hit_right_post = (ball_left_x <= goal_right_x <= ball_right_x and
+                         ball_bottom_z <= goal_top_z and
+                         ball_top_z >= 0)
+        hit_crossbar = (ball_bottom_z <= goal_top_z <= ball_top_z and
+                       ball_left_x >= goal_left_x - cls.BALL_RADIUS * 0.5 and
+                       ball_right_x <= goal_right_x + cls.BALL_RADIUS * 0.5)
+        
+        if hit_left_post or hit_right_post:
             return True, "击中门柱"
         
-        if abs(ball_top_z - goal_top_z) < 0.05:
+        if hit_crossbar:
             return True, "击中横梁"
         
         return False, ""
@@ -343,9 +350,8 @@ class PenaltyGame:
         
         ball_position = {'x': real_x, 'y': real_y, 'z': real_z}
         
-        hit_post, post_message = self.goal_checker.check_hit_post_or_crossbar(ball_position)
-        
         goal_line_crossed = False
+        cross_position = None
         for point in trajectory:
             if point['y'] >= 11.0:
                 point_3d = {
@@ -355,10 +361,8 @@ class PenaltyGame:
                 }
                 if self.goal_checker.is_ball_fully_over_goal_line(point_3d):
                     goal_line_crossed = True
+                    cross_position = point_3d
                     break
-        
-        if hit_post:
-            return {"result": "miss", "message": post_message + "！"}
         
         if not goal_line_crossed:
             if real_z <= 0.05:
@@ -366,12 +370,21 @@ class PenaltyGame:
             else:
                 return {"result": "miss", "message": "球未越过门线！"}
         
-        is_goal, goal_message = self.goal_checker.check_goal(ball_position)
+        check_position = cross_position if cross_position else ball_position
+        
+        is_goal, goal_message = self.goal_checker.check_goal(check_position)
+        
+        hit_post, post_message = self.goal_checker.check_hit_post_or_crossbar(check_position)
         
         if is_goal:
-            return {"result": "goal", "message": goal_message}
+            if hit_post:
+                return {"result": "goal", "message": "击中" + post_message + "后进球！"}
+            else:
+                return {"result": "goal", "message": goal_message}
         else:
-            if real_z > 2.44:
+            if hit_post:
+                return {"result": "miss", "message": post_message + "！"}
+            elif real_z > 2.44:
                 return {"result": "miss", "message": "高出横梁！"}
             elif abs(real_x) > 3.66:
                 return {"result": "miss", "message": "偏出球门！"}
