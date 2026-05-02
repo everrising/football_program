@@ -210,7 +210,7 @@ class PenaltyGame:
         self.target_x = target_x
         self.target_y = target_z
         
-        speed = 10 + (power / 100) * 25
+        speed = 8 + (power / 100) * 18
         
         distance_to_goal = 11.0
         goal_height = 2.44
@@ -227,7 +227,9 @@ class PenaltyGame:
         
         vx = speed * math.sin(angle_x_rad)
         vy = speed * math.cos(angle_x_rad) * math.cos(angle_z_rad)
-        vz = speed * math.sin(angle_z_rad) + 0.5 * 9.8 * time_estimate
+        
+        vz_needed = (target_z_m + 0.5 * 9.8 * time_estimate**2) / time_estimate
+        vz = vz_needed
         
         initial_velocity = {'x': vx, 'y': vy, 'z': vz}
         
