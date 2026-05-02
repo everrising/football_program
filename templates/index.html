@@ -1367,11 +1367,21 @@
                 const fieldRect = this.elements.gameField.getBoundingClientRect();
                 const startX = fieldRect.width / 2;
                 const startY = fieldRect.height - 135;
+                const goalY = 160;
+                
+                if (!trajectory || trajectory.length === 0) {
+                    return;
+                }
                 
                 return new Promise((resolve) => {
                     let step = 0;
                     const totalSteps = trajectory.length;
-                    const delay = 15;
+                    
+                    const getDelay = (point, nextPoint) => {
+                        if (!nextPoint) return 20;
+                        const timeDiff = nextPoint.time - point.time;
+                        return Math.max(8, Math.min(30, timeDiff * 1000));
+                    };
                     
                     const animate = () => {
                         if (step >= totalSteps) {
@@ -1380,28 +1390,36 @@
                         }
                         
                         const point = trajectory[step];
+                        const nextPoint = step + 1 < totalSteps ? trajectory[step + 1] : null;
                         
-                        const mappedX = startX + point.y * 0.7;
                         const progress = point.progress;
                         
-                        const mappedY = startY - (progress * (startY - 160)) + (point.z * 0.4 * (1 - progress * 0.5));
+                        const mappedX = startX + point.x * 0.7;
                         
-                        const ballSize = 35 * (1 - progress * 0.25);
-                        const shadowSize = 30 * (1 - progress * 0.3);
-                        const shadowOffset = point.z * 0.6;
+                        const depthDistance = startY - goalY;
+                        const baseY = startY - progress * depthDistance;
+                        const heightOffset = point.z * 0.5 * (1 - progress * 0.4);
+                        const mappedY = baseY + heightOffset;
+                        
+                        const ballSize = 35 * (1 - progress * 0.35);
+                        const shadowSize = 28 * (1 - progress * 0.4);
+                        const shadowOffset = point.z * 0.7;
                         
                         this.elements.ball.style.left = (mappedX - ballSize / 2) + 'px';
                         this.elements.ball.style.bottom = (fieldRect.height - mappedY - ballSize) + 'px';
                         this.elements.ball.style.width = ballSize + 'px';
                         this.elements.ball.style.height = ballSize + 'px';
                         
+                        const shadowY = startY - progress * depthDistance;
                         this.elements.ballShadow.style.left = (mappedX - shadowSize / 2) + 'px';
-                        this.elements.ballShadow.style.bottom = (fieldRect.height - mappedY - shadowOffset - 10) + 'px';
+                        this.elements.ballShadow.style.bottom = (fieldRect.height - shadowY - shadowSize * 0.4) + 'px';
                         this.elements.ballShadow.style.width = shadowSize + 'px';
-                        this.elements.ballShadow.style.height = (12 * (1 - progress * 0.3)) + 'px';
-                        this.elements.ballShadow.style.opacity = 0.6 * (1 - progress * 0.4);
+                        this.elements.ballShadow.style.height = (10 * (1 - progress * 0.35)) + 'px';
+                        this.elements.ballShadow.style.opacity = 0.5 * (1 - progress * 0.5);
                         
                         step++;
+                        
+                        const delay = getDelay(point, nextPoint);
                         setTimeout(animate, delay);
                     };
                     
