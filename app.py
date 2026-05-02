@@ -99,33 +99,35 @@ class PenaltyGame:
     
     def ai_goalie_save(self, ball_target_x, ball_target_z):
         reaction_time = random.uniform(0.2, 0.5)
-        max_dive_distance = 60
+        max_dive_distance = 80
         
         direction_x = random.uniform(-1, 1)
         direction_y = random.uniform(-0.5, 0.5)
         
-        prediction_error = random.uniform(-20, 20)
+        prediction_error = random.uniform(-25, 25)
         target_guess_x = ball_target_x + prediction_error
         
         dive_distance = min(max_dive_distance, abs(target_guess_x))
         dive_direction = 1 if target_guess_x > 0 else -1
         
         self.goalie_x = dive_direction * dive_distance
-        self.goalie_y = direction_y * 30
+        self.goalie_y = direction_y * 40
         
-        save_radius = 25
-        distance_to_ball = math.sqrt(
-            (self.goalie_x - ball_target_x) ** 2 +
-            (self.goalie_y - ball_target_z) ** 2
-        )
+        save_radius = 45
+        goalie_width = 35
+        goalie_height = 50
         
-        is_saved = distance_to_ball < save_radius
+        dx = abs(self.goalie_x - ball_target_x)
+        dy = abs(self.goalie_y - ball_target_z)
+        
+        is_saved = (dx < save_radius and dy < save_radius)
         
         return {
             "goalie_x": self.goalie_x,
             "goalie_y": self.goalie_y,
             "is_saved": is_saved,
-            "distance_to_ball": round(distance_to_ball, 2),
+            "distance_to_ball_x": round(dx, 2),
+            "distance_to_ball_y": round(dy, 2),
             "save_radius": save_radius
         }
     
@@ -146,18 +148,18 @@ class PenaltyGame:
         return {"goalie_x": dive_x, "goalie_y": dive_y}
     
     def check_goal(self, ball_x, ball_z, is_saved):
-        goal_width_left = -50
-        goal_width_right = 50
+        goal_width_left = -70
+        goal_width_right = 70
         goal_height_bottom = 0
-        goal_height_top = 80
+        goal_height_top = 90
         
         is_on_target = (goal_width_left <= ball_x <= goal_width_right and
                        goal_height_bottom <= ball_z <= goal_height_top)
         
-        if not is_on_target:
-            return {"result": "miss", "message": "偏出了！"}
-        elif is_saved:
+        if is_saved:
             return {"result": "saved", "message": "被门将扑出！"}
+        elif not is_on_target:
+            return {"result": "miss", "message": "偏出了！"}
         else:
             return {"result": "goal", "message": "球进了！"}
     
@@ -174,7 +176,7 @@ class PenaltyGame:
         
         if goal_result["result"] == "goal":
             self.player_score += 1
-        elif self.mode == "player":
+        else:
             self.goalie_score += 1
         
         self.result = goal_result["result"]
@@ -203,23 +205,21 @@ class PenaltyGame:
         
         self.human_goalie_save(dive_x, dive_y)
         
-        save_radius = 25
-        distance_to_ball = math.sqrt(
-            (self.goalie_x - target_x) ** 2 +
-            (self.goalie_y - target_y) ** 2
-        )
+        save_radius = 45
+        dx = abs(self.goalie_x - target_x)
+        dy = abs(self.goalie_y - target_y)
         
-        is_saved = distance_to_ball < save_radius
+        is_saved = (dx < save_radius and dy < save_radius)
         
         ball_final_x = trajectory["final_position"]["x"]
         ball_final_z = trajectory["final_position"]["z"]
         
         goal_result = self.check_goal(ball_final_x, ball_final_z, is_saved)
         
-        if goal_result["result"] == "goal":
-            self.goalie_score += 1
-        else:
+        if is_saved:
             self.player_score += 1
+        else:
+            self.goalie_score += 1
         
         self.result = "saved" if is_saved else goal_result["result"]
         self.message = "成功扑救！" if is_saved else goal_result["message"]
@@ -232,7 +232,9 @@ class PenaltyGame:
             "goalie_y": self.goalie_y,
             "ai_shot": ai_shot,
             "is_saved": is_saved,
-            "distance_to_ball": round(distance_to_ball, 2),
+            "distance_to_ball_x": round(dx, 2),
+            "distance_to_ball_y": round(dy, 2),
+            "save_radius": save_radius,
             "result": self.result,
             "message": self.message,
             "player_score": self.player_score,
