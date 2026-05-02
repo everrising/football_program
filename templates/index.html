@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>足球点球大战</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        .start-screen, .game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .title {
+            font-size: 4em;
+            color: #fff;
+            text-shadow: 0 0 20px #FFD700;
+            margin-bottom: 50px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 20px #FFD700; }
+            to { text-shadow: 0 0 40px #FFD700, 0 0 60px #FFA500; }
+        }
+
+        .mode-buttons {
+            display: flex;
+            gap: 40px;
+        }
+
+        .mode-btn {
+            padding: 25px 50px;
+            font-size: 1.5em;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .player-btn {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            box-shadow: 0 5px 20px rgba(76, 175, 80, 0.4);
+        }
+
+        .player-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(76, 175, 80, 0.6);
+        }
+
+        .goalie-btn {
+            background: linear-gradient(135deg, #2196F3, #1976D2);
+            color: white;
+            box-shadow: 0 5px 20px rgba(33, 150, 243, 0.4);
+        }
+
+        .goalie-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(33, 150, 243, 0.6);
+        }
+
+        .game-over-screen {
+            display: none;
+        }
+
+        .winner-text {
+            font-size: 3em;
+            color: #FFD700;
+            margin-bottom: 30px;
+        }
+
+        .final-score {
+            font-size: 2em;
+            color: #fff;
+            margin-bottom: 50px;
+        }
+
+        .play-again-btn {
+            padding: 20px 40px;
+            font-size: 1.2em;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #333;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .play-again-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .game-hud {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            z-index: 10;
+        }
+
+        .score-board {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px 30px;
+            border-radius: 15px;
+            color: white;
+            font-size: 1.2em;
+        }
+
+        .score {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .player-score, .goalie-score {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .score-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #FFD700;
+        }
+
+        .round-info {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px 25px;
+            border-radius: 15px;
+            color: white;
+            font-size: 1.1em;
+        }
+
+        .power-bar-container {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            border: 2px solid #fff;
+            overflow: hidden;
+            z-index: 10;
+            display: none;
+        }
+
+        .power-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #4CAF50, #FFC107, #F44336);
+            transition: width 0.05s linear;
+        }
+
+        .power-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-weight: bold;
+            font-size: 0.9em;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px 30px;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.1em;
+            z-index: 10;
+        }
+
+        .result-message {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4em;
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .result-message.goal {
+            color: #4CAF50;
+            text-shadow: 0 0 30px #4CAF50;
+        }
+
+        .result-message.miss {
+            color: #F44336;
+            text-shadow: 0 0 30px #F44336;
+        }
+
+        .result-message.saved {
+            color: #2196F3;
+            text-shadow: 0 0 30px #2196F3;
+        }
+
+        .result-message.show {
+            opacity: 1;
+            animation: bounce 0.5s ease-out;
+        }
+
+        @keyframes bounce {
+            0% { transform: translate(-50%, -50%) scale(0.5); }
+            50% { transform: translate(-50%, -50%) scale(1.2); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .game-field {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 900px;
+            height: 600px;
+            perspective: 1000px;
+        }
+
+        .field {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #2E7D32, #388E3C);
+            border: 5px solid #fff;
+            transform: rotateX(60deg);
+            transform-origin: bottom;
+        }
+
+        .field-lines {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .goal-area {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 120px;
+            border: 3px solid rgba(255, 255, 255, 0.7);
+        }
+
+        .goal {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 80px;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.3), rgba(255,255,255,0.1));
+            border: 4px solid #fff;
+            border-top: 4px solid #fff;
+        }
+
+        .goal-net {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                repeating-linear-gradient(0deg, transparent, transparent 9px, rgba(255,255,255,0.3) 9px, rgba(255,255,255,0.3) 10px),
+                repeating-linear-gradient(90deg, transparent, transparent 9px, rgba(255,255,255,0.3) 9px, rgba(255,255,255,0.3) 10px);
+        }
+
+        .goalkeeper {
+            position: absolute;
+            top: 35px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 80px;
+            background: #FF5722;
+            border-radius: 30px 30px 0 0;
+            z-index: 5;
+            transition: left 0.3s ease, top 0.3s ease;
+        }
+
+        .goalkeeper::before {
+            content: '';
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 40px;
+            background: #FFCCBC;
+            border-radius: 50%;
+        }
+
+        .ball {
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 25px;
+            height: 25px;
+            background: radial-gradient(circle at 30% 30%, #fff, #ccc);
+            border-radius: 50%;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            transition: none;
+        }
+
+        .ball-shadow {
+            position: absolute;
+            bottom: 45px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 20px;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 50%;
+            z-index: 9;
+            opacity: 0.8;
+        }
+
+        .aim-cursor {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #FFD700;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 15;
+            display: none;
+        }
+
+        .aim-cursor::before,
+        .aim-cursor::after {
+            content: '';
+            position: absolute;
+            background: #FFD700;
+        }
+
+        .aim-cursor::before {
+            width: 2px;
+            height: 10px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .aim-cursor::after {
+            width: 10px;
+            height: 2px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .start-next-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 40px;
+            font-size: 1.2em;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #333;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            z-index: 10;
+            display: none;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .start-next-btn:hover {
+            transform: translateX(-50%) scale(1.05);
+        }
+
+        .mode-indicator {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 25px;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.3em;
+            z-index: 10;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="start-screen" id="startScreen">
+            <h1 class="title">⚽ 点球大战 ⚽</h1>
+            <div class="mode-buttons">
+                <button class="mode-btn player-btn" id="playerBtn">球员模式</button>
+                <button class="mode-btn goalie-btn" id="goalieBtn">门将模式</button>
+            </div>
+        </div>
+
+        <div class="game-over-screen" id="gameOverScreen">
+            <h1 class="title">比赛结束</h1>
+            <div class="winner-text" id="winnerText"></div>
+            <div class="final-score" id="finalScore"></div>
+            <button class="play-again-btn" id="playAgainBtn">再玩一次</button>
+        </div>
+
+        <div class="game-hud" id="gameHud">
+            <div class="score-board">
+                <div class="score">
+                    <div class="player-score">
+                        <span>球员</span>
+                        <span class="score-number" id="playerScore">0</span>
+                    </div>
+                    <div style="font-size: 2em; color: #fff;">:</div>
+                    <div class="goalie-score">
+                        <span>门将</span>
+                        <span class="score-number" id="goalieScore">0</span>
+                    </div>
+                </div>
+            </div>
+            <div class="round-info">
+                <span>第 <span id="currentRound">1</span> / 5 回合</span>
+            </div>
+        </div>
+
+        <div class="mode-indicator hidden" id="modeIndicator"></div>
+
+        <div class="game-field" id="gameField">
+            <div class="field">
+                <div class="field-lines">
+                    <div class="goal-area"></div>
+                    <div class="goal">
+                        <div class="goal-net"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="goalkeeper" id="goalkeeper"></div>
+            <div class="ball" id="ball"></div>
+            <div class="ball-shadow" id="ballShadow"></div>
+        </div>
+
+        <div class="power-bar-container" id="powerBarContainer">
+            <div class="power-bar" id="powerBar"></div>
+            <div class="power-text" id="powerText">力度: 0%</div>
+        </div>
+
+        <div class="instruction" id="instruction"></div>
+
+        <div class="result-message" id="resultMessage"></div>
+
+        <div class="aim-cursor" id="aimCursor"></div>
+
+        <button class="start-next-btn" id="startNextBtn"></button>
+    </div>
+
+    <script>
+        class PenaltyGame {
+            constructor() {
+                this.gameState = {
+                    mode: null,
+                    playerScore: 0,
+                    goalieScore: 0,
+                    currentRound: 0,
+                    gameOver: false,
+                    isAiming: false,
+                    aimX: 0,
+                    aimY: 0,
+                    powerStart: 0,
+                    power: 0,
+                    holdTime: 0,
+                    isCharging: false,
+                    animationFrame: null
+                };
+
+                this.elements = {
+                    startScreen: document.getElementById('startScreen'),
+                    gameOverScreen: document.getElementById('gameOverScreen'),
+                    playerBtn: document.getElementById('playerBtn'),
+                    goalieBtn: document.getElementById('goalieBtn'),
+                    playAgainBtn: document.getElementById('playAgainBtn'),
+                    playerScore: document.getElementById('playerScore'),
+                    goalieScore: document.getElementById('goalieScore'),
+                    currentRound: document.getElementById('currentRound'),
+                    gameField: document.getElementById('gameField'),
+                    ball: document.getElementById('ball'),
+                    ballShadow: document.getElementById('ballShadow'),
+                    goalkeeper: document.getElementById('goalkeeper'),
+                    powerBarContainer: document.getElementById('powerBarContainer'),
+                    powerBar: document.getElementById('powerBar'),
+                    powerText: document.getElementById('powerText'),
+                    instruction: document.getElementById('instruction'),
+                    resultMessage: document.getElementById('resultMessage'),
+                    aimCursor: document.getElementById('aimCursor'),
+                    startNextBtn: document.getElementById('startNextBtn'),
+                    winnerText: document.getElementById('winnerText'),
+                    finalScore: document.getElementById('finalScore'),
+                    modeIndicator: document.getElementById('modeIndicator'),
+                    gameHud: document.getElementById('gameHud')
+                };
+
+                this.init();
+            }
+
+            init() {
+                this.elements.playerBtn.addEventListener('click', () => this.selectMode('player'));
+                this.elements.goalieBtn.addEventListener('click', () => this.selectMode('goalie'));
+                this.elements.playAgainBtn.addEventListener('click', () => this.restartGame());
+                this.elements.startNextBtn.addEventListener('click', () => this.startRound());
+
+                this.elements.gameField.addEventListener('mousedown', (e) => this.handleMouseDown(e));
+                this.elements.gameField.addEventListener('mousemove', (e) => this.handleMouseMove(e));
+                this.elements.gameField.addEventListener('mouseup', (e) => this.handleMouseUp(e));
+                this.elements.gameField.addEventListener('mouseleave', (e) => this.handleMouseUp(e));
+            }
+
+            async selectMode(mode) {
+                this.gameState.mode = mode;
+                this.elements.startScreen.classList.add('hidden');
+                
+                try {
+                    const response = await fetch('/api/mode', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ mode })
+                    });
+                    await response.json();
+                } catch (error) {
+                    console.error('Error setting mode:', error);
+                }
+
+                this.elements.modeIndicator.textContent = mode === 'player' ? '球员模式' : '门将模式';
+                this.elements.modeIndicator.classList.remove('hidden');
+                
+                this.updateUI();
+                this.elements.startNextBtn.textContent = '开始比赛';
+                this.elements.startNextBtn.style.display = 'block';
+                this.elements.instruction.textContent = mode === 'player' 
+                    ? '点击并按住鼠标蓄力，瞄准球门后松开射门'
+                    : '点击球门方向进行扑救，预判AI的射门方向';
+            }
+
+            async startRound() {
+                this.elements.startNextBtn.style.display = 'none';
+                this.elements.resultMessage.classList.remove('show');
+                this.elements.resultMessage.className = 'result-message';
+                
+                this.resetBallPosition();
+                this.resetGoalkeeperPosition();
+                
+                try {
+                    const response = await fetch('/api/round/start', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    const data = await response.json();
+                    this.gameState.currentRound = data.round;
+                    
+                    this.updateUI();
+                    
+                    if (this.gameState.mode === 'player') {
+                        this.elements.powerBarContainer.style.display = 'block';
+                        this.elements.instruction.textContent = '点击并按住鼠标蓄力，松开射门！';
+                    } else {
+                        this.elements.powerBarContainer.style.display = 'none';
+                        this.elements.instruction.textContent = '预判AI射门方向，点击球门进行扑救！';
+                    }
+                } catch (error) {
+                    console.error('Error starting round:', error);
+                }
+            }
+
+            handleMouseDown(e) {
+                if (this.gameState.gameOver) return;
+                
+                if (this.gameState.mode === 'player') {
+                    const rect = this.elements.gameField.getBoundingClientRect();
+                    this.gameState.isCharging = true;
+                    this.gameState.powerStart = Date.now();
+                    this.gameState.aimX = e.clientX - rect.left - rect.width / 2;
+                    this.gameState.aimY = rect.height / 2 - (e.clientY - rect.top);
+                    
+                    this.elements.aimCursor.style.display = 'block';
+                    this.updateAimCursor(e.clientX, e.clientY);
+                    
+                    this.animatePowerBar();
+                }
+            }
+
+            handleMouseMove(e) {
+                if (this.gameState.gameOver) return;
+                
+                const rect = this.elements.gameField.getBoundingClientRect();
+                
+                if (this.gameState.mode === 'player' && this.gameState.isCharging) {
+                    this.gameState.aimX = e.clientX - rect.left - rect.width / 2;
+                    this.gameState.aimY = rect.height / 2 - (e.clientY - rect.top);
+                    this.updateAimCursor(e.clientX, e.clientY);
+                }
+            }
+
+            async handleMouseUp(e) {
+                if (this.gameState.gameOver) return;
+                
+                if (this.gameState.mode === 'player' && this.gameState.isCharging) {
+                    this.gameState.isCharging = false;
+                    if (this.gameState.animationFrame) {
+                        cancelAnimationFrame(this.gameState.animationFrame);
+                    }
+                    
+                    this.gameState.holdTime = (Date.now() - this.gameState.powerStart) / 1000;
+                    this.gameState.power = this.calculatePower(this.gameState.holdTime);
+                    
+                    this.elements.aimCursor.style.display = 'none';
+                    this.elements.powerBarContainer.style.display = 'none';
+                    
+                    await this.executePlayerShot();
+                } else if (this.gameState.mode === 'goalie') {
+                    const rect = this.elements.gameField.getBoundingClientRect();
+                    const diveX = (e.clientX - rect.left - rect.width / 2) * 0.6;
+                    const diveY = (rect.height / 2 - (e.clientY - rect.top)) * 0.4;
+                    
+                    await this.executeGoalieSave(diveX, diveY);
+                }
+            }
+
+            calculatePower(holdTime) {
+                const maxPower = 100;
+                const maxHoldTime = 3.0;
+                return Math.min(maxPower, Math.max(10, (holdTime / maxHoldTime) * maxPower));
+            }
+
+            animatePowerBar() {
+                const animate = () => {
+                    if (!this.gameState.isCharging) return;
+                    
+                    const elapsed = (Date.now() - this.gameState.powerStart) / 1000;
+                    const power = this.calculatePower(elapsed);
+                    
+                    this.elements.powerBar.style.width = power + '%';
+                    this.elements.powerText.textContent = `力度: ${Math.round(power)}%`;
+                    
+                    this.gameState.animationFrame = requestAnimationFrame(animate);
+                };
+                animate();
+            }
+
+            updateAimCursor(x, y) {
+                const rect = this.elements.gameField.getBoundingClientRect();
+                this.elements.aimCursor.style.left = (x - rect.left - 10) + 'px';
+                this.elements.aimCursor.style.top = (y - rect.top - 10) + 'px';
+            }
+
+            async executePlayerShot() {
+                const targetX = this.gameState.aimX;
+                const targetY = Math.max(10, this.gameState.aimY);
+                
+                try {
+                    const response = await fetch('/api/player/shoot', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            hold_time: this.gameState.holdTime,
+                            target_x: targetX,
+                            target_y: targetY
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    await this.animateShot(data);
+                    
+                } catch (error) {
+                    console.error('Error executing shot:', error);
+                }
+            }
+
+            async executeGoalieSave(diveX, diveY) {
+                try {
+                    const response = await fetch('/api/goalie/save', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            dive_x: diveX,
+                            dive_y: diveY
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    await this.animateSave(data);
+                    
+                } catch (error) {
+                    console.error('Error executing save:', error);
+                }
+            }
+
+            async animateShot(data) {
+                const trajectory = data.trajectory.trajectory;
+                const goalie = data.goalie;
+                
+                this.elements.ball.style.transition = 'none';
+                this.elements.ballShadow.style.transition = 'none';
+                this.elements.goalkeeper.style.transition = 'none';
+                
+                this.animateGoalkeeper(goalie.goalie_x, goalie.goalie_y);
+                
+                await this.animateBallTrajectory(trajectory);
+                
+                this.showResult(data.result, data.message);
+                
+                this.gameState.playerScore = data.player_score;
+                this.gameState.goalieScore = data.goalie_score;
+                this.gameState.gameOver = data.game_over;
+                
+                this.updateUI();
+                
+                if (!data.game_over) {
+                    setTimeout(() => {
+                        this.elements.startNextBtn.textContent = '下一回合';
+                        this.elements.startNextBtn.style.display = 'block';
+                    }, 2000);
+                } else {
+                    setTimeout(() => {
+                        this.showGameOver(data.winner);
+                    }, 2000);
+                }
+            }
+
+            async animateSave(data) {
+                const trajectory = data.trajectory.trajectory;
+                
+                this.elements.ball.style.transition = 'none';
+                this.elements.ballShadow.style.transition = 'none';
+                this.elements.goalkeeper.style.transition = 'none';
+                
+                this.animateGoalkeeper(data.goalie_x, data.goalie_y);
+                
+                await this.animateBallTrajectory(trajectory);
+                
+                this.showResult(data.result, data.message);
+                
+                this.gameState.playerScore = data.player_score;
+                this.gameState.goalieScore = data.goalie_score;
+                this.gameState.gameOver = data.game_over;
+                
+                this.updateUI();
+                
+                if (!data.game_over) {
+                    setTimeout(() => {
+                        this.elements.startNextBtn.textContent = '下一回合';
+                        this.elements.startNextBtn.style.display = 'block';
+                    }, 2000);
+                } else {
+                    setTimeout(() => {
+                        this.showGameOver(data.winner);
+                    }, 2000);
+                }
+            }
+
+            animateGoalkeeper(targetX, targetY) {
+                const baseX = 450;
+                const baseY = 35;
+                
+                const newX = baseX + targetX;
+                const newY = baseY - targetY * 0.5;
+                
+                this.elements.goalkeeper.style.transition = 'left 0.3s ease, top 0.3s ease';
+                this.elements.goalkeeper.style.left = newX + 'px';
+                this.elements.goalkeeper.style.top = Math.max(20, newY) + 'px';
+            }
+
+            async animateBallTrajectory(trajectory) {
+                const fieldRect = this.elements.gameField.getBoundingClientRect();
+                const startX = fieldRect.width / 2;
+                const startY = fieldRect.height - 50;
+                
+                return new Promise((resolve) => {
+                    let step = 0;
+                    const totalSteps = trajectory.length;
+                    const delay = 20;
+                    
+                    const animate = () => {
+                        if (step >= totalSteps) {
+                            resolve();
+                            return;
+                        }
+                        
+                        const point = trajectory[step];
+                        
+                        const mappedX = startX + point.y;
+                        const progress = point.progress;
+                        
+                        const perspectiveFactor = 1 - progress * 0.3;
+                        const mappedY = startY - (progress * (startY - 80)) + (point.z * 0.3 * (1 - progress));
+                        
+                        const ballSize = 25 * perspectiveFactor;
+                        const shadowSize = 20 * perspectiveFactor;
+                        const shadowOffset = point.z * 0.5;
+                        
+                        this.elements.ball.style.left = (mappedX - ballSize / 2) + 'px';
+                        this.elements.ball.style.bottom = (600 - mappedY - ballSize) + 'px';
+                        this.elements.ball.style.width = ballSize + 'px';
+                        this.elements.ball.style.height = ballSize + 'px';
+                        
+                        this.elements.ballShadow.style.left = (mappedX - shadowSize / 2) + 'px';
+                        this.elements.ballShadow.style.bottom = (600 - mappedY - shadowOffset - 5) + 'px';
+                        this.elements.ballShadow.style.width = shadowSize + 'px';
+                        this.elements.ballShadow.style.height = (8 * perspectiveFactor) + 'px';
+                        this.elements.ballShadow.style.opacity = 0.8 * perspectiveFactor;
+                        
+                        step++;
+                        setTimeout(animate, delay);
+                    };
+                    
+                    animate();
+                });
+            }
+
+            showResult(result, message) {
+                this.elements.resultMessage.textContent = message;
+                this.elements.resultMessage.classList.add(result, 'show');
+            }
+
+            resetBallPosition() {
+                const fieldRect = this.elements.gameField.getBoundingClientRect();
+                this.elements.ball.style.left = (fieldRect.width / 2 - 12.5) + 'px';
+                this.elements.ball.style.bottom = '50px';
+                this.elements.ball.style.width = '25px';
+                this.elements.ball.style.height = '25px';
+                
+                this.elements.ballShadow.style.left = (fieldRect.width / 2 - 10) + 'px';
+                this.elements.ballShadow.style.bottom = '45px';
+                this.elements.ballShadow.style.width = '20px';
+                this.elements.ballShadow.style.height = '8px';
+                this.elements.ballShadow.style.opacity = '0.8';
+            }
+
+            resetGoalkeeperPosition() {
+                this.elements.goalkeeper.style.transition = 'left 0.3s ease, top 0.3s ease';
+                this.elements.goalkeeper.style.left = '50%';
+                this.elements.goalkeeper.style.top = '35px';
+            }
+
+            showGameOver(winner) {
+                let winnerText = '';
+                if (winner === 'player') {
+                    winnerText = this.gameState.mode === 'player' ? '你赢了！' : 'AI获胜';
+                } else if (winner === 'goalie') {
+                    winnerText = this.gameState.mode === 'player' ? '门将获胜' : '你赢了！';
+                } else {
+                    winnerText = '平局！';
+                }
+                
+                this.elements.winnerText.textContent = winnerText;
+                this.elements.finalScore.textContent = `最终比分: ${this.gameState.playerScore} : ${this.gameState.goalieScore}`;
+                this.elements.gameOverScreen.style.display = 'flex';
+            }
+
+            async restartGame() {
+                this.elements.gameOverScreen.style.display = 'none';
+                this.elements.resultMessage.classList.remove('show');
+                
+                try {
+                    await fetch('/api/reset', { method: 'POST' });
+                } catch (error) {
+                    console.error('Error resetting game:', error);
+                }
+                
+                this.gameState.playerScore = 0;
+                this.gameState.goalieScore = 0;
+                this.gameState.currentRound = 0;
+                this.gameState.gameOver = false;
+                
+                this.resetBallPosition();
+                this.resetGoalkeeperPosition();
+                this.updateUI();
+                
+                this.elements.modeIndicator.classList.add('hidden');
+                this.elements.startScreen.classList.remove('hidden');
+            }
+
+            updateUI() {
+                this.elements.playerScore.textContent = this.gameState.playerScore;
+                this.elements.goalieScore.textContent = this.gameState.goalieScore;
+                this.elements.currentRound.textContent = this.gameState.currentRound;
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            new PenaltyGame();
+        });
+    </script>
+</body>
+</html>
