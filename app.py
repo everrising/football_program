@@ -110,8 +110,13 @@ class GoalLineChecker:
         ball_center_x = ball_position['x']
         ball_center_z = ball_position['z']
         
-        ball_in_width = (goal_left_x < ball_center_x < goal_right_x)
-        ball_in_height = (goal_bottom_z < ball_center_z < goal_top_z)
+        ball_left_x = ball_center_x - cls.BALL_RADIUS
+        ball_right_x = ball_center_x + cls.BALL_RADIUS
+        ball_bottom_z = ball_center_z - cls.BALL_RADIUS
+        ball_top_z = ball_center_z + cls.BALL_RADIUS
+        
+        ball_in_width = (ball_left_x > goal_left_x) and (ball_right_x < goal_right_x)
+        ball_in_height = (ball_bottom_z > goal_bottom_z) and (ball_top_z < goal_top_z)
         
         return ball_in_width and ball_in_height
     

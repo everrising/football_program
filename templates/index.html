@@ -620,23 +620,23 @@
                 const edgeGeometry = new THREE.PlaneGeometry(30, lineWidth);
                 const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
                 
-                // 底线（球门线）
+                // 底线（球门线）- 这是真正的进球线，球必须完全越过这条线才算进球
                 const goalLine = new THREE.Mesh(
                     new THREE.PlaneGeometry(7.32, lineWidth),
                     edgeMaterial
                 );
                 goalLine.rotation.x = -Math.PI / 2;
-                goalLine.position.set(0, 0.01, 11);
+                goalLine.position.set(0, 0.01, 0);
                 this.scene.add(goalLine);
                 this.goalLine = goalLine;
 
-                // 另一条底线
+                // 另一条底线（场地另一端）
                 const backLine = new THREE.Mesh(
                     new THREE.PlaneGeometry(30, lineWidth),
                     edgeMaterial
                 );
                 backLine.rotation.x = -Math.PI / 2;
-                backLine.position.set(0, 0.01, -20);
+                backLine.position.set(0, 0.01, -40);
                 this.scene.add(backLine);
 
                 // 左边线
@@ -645,7 +645,7 @@
                     edgeMaterial
                 );
                 leftLine.rotation.x = -Math.PI / 2;
-                leftLine.position.set(-15, 0.01, 0);
+                leftLine.position.set(-15, 0.01, -20);
                 this.scene.add(leftLine);
 
                 // 右边线
@@ -654,7 +654,7 @@
                     edgeMaterial
                 );
                 rightLine.rotation.x = -Math.PI / 2;
-                rightLine.position.set(15, 0.01, 0);
+                rightLine.position.set(15, 0.01, -20);
                 this.scene.add(rightLine);
 
                 // 中线
@@ -663,39 +663,37 @@
                     edgeMaterial
                 );
                 centerLine.rotation.x = -Math.PI / 2;
-                centerLine.position.set(0, 0.01, 0);
+                centerLine.position.set(0, 0.01, -20);
                 this.scene.add(centerLine);
 
                 // 中圈
                 const centerCircleGeometry = new THREE.RingGeometry(9.15, 9.15 + lineWidth, 64);
                 const centerCircle = new THREE.Mesh(centerCircleGeometry, edgeMaterial);
                 centerCircle.rotation.x = -Math.PI / 2;
-                centerCircle.position.set(0, 0.01, 0);
+                centerCircle.position.set(0, 0.01, -20);
                 this.scene.add(centerCircle);
 
-                // 罚球区
+                // 罚球区 - 从球门线（z=0）向场地内延伸16.5米
                 const penaltyAreaGeometry = new THREE.BufferGeometry();
                 const penaltyAreaPoints = [];
-                // 罚球区：16.5米从球门线，40.32米宽
                 penaltyAreaPoints.push(
-                    new THREE.Vector3(-20.16, 0.01, 11),
-                    new THREE.Vector3(-20.16, 0.01, 11 - 16.5),
-                    new THREE.Vector3(20.16, 0.01, 11 - 16.5),
-                    new THREE.Vector3(20.16, 0.01, 11)
+                    new THREE.Vector3(-20.16, 0.01, 0),
+                    new THREE.Vector3(-20.16, 0.01, -16.5),
+                    new THREE.Vector3(20.16, 0.01, -16.5),
+                    new THREE.Vector3(20.16, 0.01, 0)
                 );
                 penaltyAreaGeometry.setFromPoints(penaltyAreaPoints);
                 const penaltyAreaLine = new THREE.LineLoop(penaltyAreaGeometry, lineMaterial);
                 this.scene.add(penaltyAreaLine);
 
-                // 球门区
+                // 球门区 - 从球门线（z=0）向场地内延伸5.5米
                 const goalAreaGeometry = new THREE.BufferGeometry();
                 const goalAreaPoints = [];
-                // 球门区：5.5米从球门线，18.32米宽
                 goalAreaPoints.push(
-                    new THREE.Vector3(-9.16, 0.01, 11),
-                    new THREE.Vector3(-9.16, 0.01, 11 - 5.5),
-                    new THREE.Vector3(9.16, 0.01, 11 - 5.5),
-                    new THREE.Vector3(9.16, 0.01, 11)
+                    new THREE.Vector3(-9.16, 0.01, 0),
+                    new THREE.Vector3(-9.16, 0.01, -5.5),
+                    new THREE.Vector3(9.16, 0.01, -5.5),
+                    new THREE.Vector3(9.16, 0.01, 0)
                 );
                 goalAreaGeometry.setFromPoints(goalAreaPoints);
                 const goalAreaLine = new THREE.LineLoop(goalAreaGeometry, lineMaterial);
@@ -713,13 +711,13 @@
                 // 左门柱
                 const leftPostGeometry = new THREE.CylinderGeometry(0.12, 0.12, 2.44, 16);
                 this.leftPost = new THREE.Mesh(leftPostGeometry, postMaterial);
-                this.leftPost.position.set(-3.66, 1.22, 11);
+                this.leftPost.position.set(-3.66, 1.22, 0);
                 this.leftPost.castShadow = true;
                 this.scene.add(this.leftPost);
 
                 // 右门柱
                 this.rightPost = new THREE.Mesh(leftPostGeometry, postMaterial);
-                this.rightPost.position.set(3.66, 1.22, 11);
+                this.rightPost.position.set(3.66, 1.22, 0);
                 this.rightPost.castShadow = true;
                 this.scene.add(this.rightPost);
 
@@ -727,7 +725,7 @@
                 const crossbarGeometry = new THREE.CylinderGeometry(0.12, 0.12, 7.32, 16);
                 this.crossbar = new THREE.Mesh(crossbarGeometry, postMaterial);
                 this.crossbar.rotation.z = Math.PI / 2;
-                this.crossbar.position.set(0, 2.44, 11);
+                this.crossbar.position.set(0, 2.44, 0);
                 this.crossbar.castShadow = true;
                 this.scene.add(this.crossbar);
 
@@ -743,65 +741,37 @@
                     opacity: 0.6 
                 });
 
-                // 后网
-                const backNetPoints = [];
-                for (let i = 0; i <= 10; i++) {
-                    const x = -3.66 + (i / 10) * 7.32;
-                    for (let j = 0; j <= 5; j++) {
-                        const y = (j / 5) * 2.44;
-                        backNetPoints.push(new THREE.Vector3(x, y, 12));
-                    }
-                }
-
-                // 侧网
-                const leftNetPoints = [];
-                for (let i = 0; i <= 2; i++) {
-                    const z = 11 + (i / 2) * 1;
-                    for (let j = 0; j <= 5; j++) {
-                        const y = (j / 5) * 2.44;
-                        leftNetPoints.push(new THREE.Vector3(-3.66, y, z));
-                    }
-                }
-
-                const rightNetPoints = [];
-                for (let i = 0; i <= 2; i++) {
-                    const z = 11 + (i / 2) * 1;
-                    for (let j = 0; j <= 5; j++) {
-                        const y = (j / 5) * 2.44;
-                        rightNetPoints.push(new THREE.Vector3(3.66, y, z));
-                    }
-                }
-
                 // 创建网格线
                 const createGrid = (points, width, height, depth, isBack) => {
                     const gridPoints = [];
                     const segmentsX = 10;
                     const segmentsY = 5;
-                    const segmentsZ = isBack ? 0 : 2;
 
                     if (isBack) {
-                        // 后网：X-Y平面
+                        // 后网：X-Y平面，在球门线后1米处（z=1）
                         for (let i = 0; i <= segmentsX; i++) {
                             const x = -width/2 + (i / segmentsX) * width;
-                            gridPoints.push(new THREE.Vector3(x, 0, depth));
-                            gridPoints.push(new THREE.Vector3(x, height, depth));
+                            gridPoints.push(new THREE.Vector3(x, 0, 1));
+                            gridPoints.push(new THREE.Vector3(x, height, 1));
                         }
                         for (let j = 0; j <= segmentsY; j++) {
                             const y = (j / segmentsY) * height;
-                            gridPoints.push(new THREE.Vector3(-width/2, y, depth));
-                            gridPoints.push(new THREE.Vector3(width/2, y, depth));
+                            gridPoints.push(new THREE.Vector3(-width/2, y, 1));
+                            gridPoints.push(new THREE.Vector3(width/2, y, 1));
                         }
                     } else {
-                        // 侧网：Y-Z平面
-                        for (let i = 0; i <= segmentsZ; i++) {
-                            const z = 11 + (i / segmentsZ);
-                            gridPoints.push(new THREE.Vector3(width, 0, z));
-                            gridPoints.push(new THREE.Vector3(width, height, z));
+                        // 侧网：Y-Z平面，从球门线（z=0）到后网（z=1）
+                        const side = width > 0 ? 1 : -1;
+                        const xPos = Math.abs(width);
+                        for (let i = 0; i <= 2; i++) {
+                            const z = 0 + (i / 2) * 1;
+                            gridPoints.push(new THREE.Vector3(side * xPos, 0, z));
+                            gridPoints.push(new THREE.Vector3(side * xPos, height, z));
                         }
                         for (let j = 0; j <= segmentsY; j++) {
                             const y = (j / segmentsY) * height;
-                            gridPoints.push(new THREE.Vector3(width, y, 11));
-                            gridPoints.push(new THREE.Vector3(width, y, 12));
+                            gridPoints.push(new THREE.Vector3(side * xPos, y, 0));
+                            gridPoints.push(new THREE.Vector3(side * xPos, y, 1));
                         }
                     }
 
@@ -810,7 +780,7 @@
                 };
 
                 // 后网
-                const backNet = createGrid([], 7.32, 2.44, 12, true);
+                const backNet = createGrid([], 7.32, 2.44, 1, true);
                 this.scene.add(backNet);
 
                 // 左网
@@ -1020,15 +990,15 @@
                 goalieGroup.add(rightArm);
                 
                 this.goalie = goalieGroup;
-                this.goalie.position.set(0, 0, 10.5); // 站在球门线前
+                this.goalie.position.set(0, 0, -0.5); // 站在球门线前（球门线在z=0）
                 this.scene.add(this.goalie);
                 
                 // 保存初始位置
-                this.goalieStartPosition = { x: 0, y: 0, z: 10.5 };
+                this.goalieStartPosition = { x: 0, y: 0, z: -0.5 };
             }
 
             createGoalLineIndicator() {
-                // 门线检测的3D指示器
+                // 门线检测的3D指示器 - 显示在球门线后（z>0），表示球已越过门线
                 const indicatorGeometry = new THREE.BoxGeometry(8, 3, 0.1);
                 const indicatorMaterial = new THREE.MeshBasicMaterial({ 
                     color: 0xff0000,
@@ -1036,7 +1006,7 @@
                     opacity: 0.8
                 });
                 this.goalLine3DIndicator = new THREE.Mesh(indicatorGeometry, indicatorMaterial);
-                this.goalLine3DIndicator.position.set(0, 1.5, 11.1);
+                this.goalLine3DIndicator.position.set(0, 1.5, 0.1); // 球门线后一点点
                 this.goalLine3DIndicator.visible = false;
                 this.scene.add(this.goalLine3DIndicator);
             }
