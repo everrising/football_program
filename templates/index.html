@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>足球点球大战</title>
+    <title>足球点球大战 - 3D版</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/loaders/GLTFLoader.js"></script>
     <style>
         * {
             margin: 0;
@@ -13,15 +16,28 @@
 
         body {
             font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            background: linear-gradient(135deg, #1a237e, #283593);
             min-height: 100vh;
             overflow: hidden;
         }
 
-        .game-container {
-            width: 100vw;
-            height: 100vh;
-            position: relative;
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
         }
 
         .start-screen, .game-over-screen {
@@ -30,63 +46,67 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.85);
+            background: rgba(0, 0, 0, 0.9);
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            z-index: 100;
+            z-index: 1000;
+            pointer-events: auto;
         }
 
         .title {
-            font-size: 4em;
-            color: #fff;
-            text-shadow: 0 0 20px #FFD700;
-            margin-bottom: 50px;
+            font-size: 5em;
+            color: #FFD700;
+            text-shadow: 0 0 30px #FFD700, 0 0 60px #FFA500;
+            margin-bottom: 60px;
             animation: glow 2s ease-in-out infinite alternate;
         }
 
         @keyframes glow {
             from { text-shadow: 0 0 20px #FFD700; }
-            to { text-shadow: 0 0 40px #FFD700, 0 0 60px #FFA500; }
+            to { text-shadow: 0 0 50px #FFD700, 0 0 80px #FFA500; }
         }
 
         .mode-buttons {
             display: flex;
-            gap: 40px;
+            gap: 50px;
         }
 
         .mode-btn {
-            padding: 25px 50px;
-            font-size: 1.5em;
+            padding: 30px 60px;
+            font-size: 1.8em;
             border: none;
-            border-radius: 15px;
+            border-radius: 20px;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: all 0.4s;
             text-transform: uppercase;
             font-weight: bold;
+            position: relative;
+            overflow: hidden;
+            pointer-events: auto;
         }
 
         .player-btn {
-            background: linear-gradient(135deg, #4CAF50, #45a049);
+            background: linear-gradient(135deg, #4CAF50, #2E7D32);
             color: white;
-            box-shadow: 0 5px 20px rgba(76, 175, 80, 0.4);
+            box-shadow: 0 10px 30px rgba(76, 175, 80, 0.5);
         }
 
         .player-btn:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 30px rgba(76, 175, 80, 0.6);
+            transform: translateY(-10px) scale(1.05);
+            box-shadow: 0 20px 50px rgba(76, 175, 80, 0.7);
         }
 
         .goalie-btn {
-            background: linear-gradient(135deg, #2196F3, #1976D2);
+            background: linear-gradient(135deg, #2196F3, #1565C0);
             color: white;
-            box-shadow: 0 5px 20px rgba(33, 150, 243, 0.4);
+            box-shadow: 0 10px 30px rgba(33, 150, 243, 0.5);
         }
 
         .goalie-btn:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 30px rgba(33, 150, 243, 0.6);
+            transform: translateY(-10px) scale(1.05);
+            box-shadow: 0 20px 50px rgba(33, 150, 243, 0.7);
         }
 
         .game-over-screen {
@@ -94,30 +114,39 @@
         }
 
         .winner-text {
-            font-size: 3em;
+            font-size: 4em;
             color: #FFD700;
             margin-bottom: 30px;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
         }
 
         .final-score {
-            font-size: 2em;
+            font-size: 2.5em;
             color: #fff;
-            margin-bottom: 50px;
+            margin-bottom: 60px;
         }
 
         .play-again-btn {
-            padding: 20px 40px;
-            font-size: 1.2em;
-            background: linear-gradient(135deg, #FFD700, #FFA500);
+            padding: 25px 50px;
+            font-size: 1.5em;
+            background: linear-gradient(135deg, #FFD700, #FF8C00);
             color: #333;
             border: none;
-            border-radius: 10px;
+            border-radius: 15px;
             cursor: pointer;
             transition: all 0.3s;
+            font-weight: bold;
+            pointer-events: auto;
         }
 
         .play-again-btn:hover {
-            transform: scale(1.05);
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
         }
 
         .game-hud {
@@ -128,20 +157,21 @@
             display: flex;
             justify-content: space-between;
             padding: 0 40px;
-            z-index: 10;
+            z-index: 100;
         }
 
         .score-board {
-            background: rgba(0, 0, 0, 0.7);
-            padding: 15px 30px;
-            border-radius: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px 40px;
+            border-radius: 20px;
             color: white;
-            font-size: 1.2em;
+            font-size: 1.3em;
+            border: 2px solid rgba(255, 255, 255, 0.3);
         }
 
         .score {
             display: flex;
-            gap: 30px;
+            gap: 40px;
             align-items: center;
         }
 
@@ -152,38 +182,40 @@
         }
 
         .score-number {
-            font-size: 2.5em;
+            font-size: 3em;
             font-weight: bold;
             color: #FFD700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
         }
 
         .round-info {
-            background: rgba(0, 0, 0, 0.7);
-            padding: 15px 25px;
-            border-radius: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px 30px;
+            border-radius: 20px;
             color: white;
-            font-size: 1.1em;
+            font-size: 1.2em;
+            border: 2px solid rgba(255, 255, 255, 0.3);
         }
 
         .power-bar-container {
             position: absolute;
-            bottom: 150px;
+            bottom: 180px;
             left: 50%;
             transform: translateX(-50%);
-            width: 300px;
-            height: 30px;
-            background: rgba(0, 0, 0, 0.5);
-            border-radius: 15px;
-            border: 2px solid #fff;
+            width: 350px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            border: 3px solid #fff;
             overflow: hidden;
-            z-index: 10;
+            z-index: 100;
             display: none;
         }
 
         .power-bar {
             height: 100%;
             width: 0%;
-            background: linear-gradient(90deg, #4CAF50, #FFC107, #F44336);
+            background: linear-gradient(90deg, #4CAF50, #8BC34A, #CDDC39, #FFEB3B, #FFC107, #FF9800, #FF5722, #F44336);
             transition: width 0.05s linear;
         }
 
@@ -194,203 +226,61 @@
             transform: translate(-50%, -50%);
             color: white;
             font-weight: bold;
-            font-size: 0.9em;
-            text-shadow: 1px 1px 2px black;
+            font-size: 1em;
+            text-shadow: 2px 2px 4px black;
         }
 
         .instruction {
             position: absolute;
-            bottom: 80px;
+            bottom: 100px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.7);
-            padding: 15px 30px;
-            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 35px;
+            border-radius: 15px;
             color: white;
-            font-size: 1.1em;
-            z-index: 10;
+            font-size: 1.2em;
+            z-index: 100;
+            border: 2px solid rgba(255, 255, 255, 0.3);
         }
 
         .result-message {
             position: absolute;
-            top: 30%;
+            top: 35%;
             left: 50%;
             transform: translate(-50%, -50%);
-            font-size: 4em;
+            font-size: 5em;
             font-weight: bold;
-            text-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
-            z-index: 20;
+            text-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+            z-index: 200;
             opacity: 0;
             transition: opacity 0.3s;
         }
 
         .result-message.goal {
             color: #4CAF50;
-            text-shadow: 0 0 30px #4CAF50;
+            text-shadow: 0 0 40px #4CAF50, 0 0 80px #4CAF50;
         }
 
         .result-message.miss {
             color: #F44336;
-            text-shadow: 0 0 30px #F44336;
+            text-shadow: 0 0 40px #F44336, 0 0 80px #F44336;
         }
 
         .result-message.saved {
             color: #2196F3;
-            text-shadow: 0 0 30px #2196F3;
+            text-shadow: 0 0 40px #2196F3, 0 0 80px #2196F3;
         }
 
         .result-message.show {
             opacity: 1;
-            animation: bounce 0.5s ease-out;
+            animation: bounce 0.6s ease-out;
         }
 
         @keyframes bounce {
-            0% { transform: translate(-50%, -50%) scale(0.5); }
-            50% { transform: translate(-50%, -50%) scale(1.2); }
-            100% { transform: translate(-50%, -50%) scale(1); }
-        }
-
-        .game-field {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 900px;
-            height: 600px;
-            perspective: 1000px;
-        }
-
-        .field {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(to bottom, #2E7D32, #388E3C);
-            border: 5px solid #fff;
-            transform: rotateX(60deg);
-            transform-origin: bottom;
-        }
-
-        .field-lines {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-        }
-
-        .goal-area {
-            position: absolute;
-            top: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 300px;
-            height: 120px;
-            border: 3px solid rgba(255, 255, 255, 0.7);
-        }
-
-        .goal {
-            position: absolute;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 200px;
-            height: 80px;
-            background: linear-gradient(to bottom, rgba(255,255,255,0.3), rgba(255,255,255,0.1));
-            border: 4px solid #fff;
-            border-top: 4px solid #fff;
-        }
-
-        .goal-net {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            background-image: 
-                repeating-linear-gradient(0deg, transparent, transparent 9px, rgba(255,255,255,0.3) 9px, rgba(255,255,255,0.3) 10px),
-                repeating-linear-gradient(90deg, transparent, transparent 9px, rgba(255,255,255,0.3) 9px, rgba(255,255,255,0.3) 10px);
-        }
-
-        .goalkeeper {
-            position: absolute;
-            top: 35px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 60px;
-            height: 80px;
-            background: #FF5722;
-            border-radius: 30px 30px 0 0;
-            z-index: 5;
-            transition: left 0.3s ease, top 0.3s ease;
-        }
-
-        .goalkeeper::before {
-            content: '';
-            position: absolute;
-            top: -30px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 40px;
-            height: 40px;
-            background: #FFCCBC;
-            border-radius: 50%;
-        }
-
-        .ball {
-            position: absolute;
-            bottom: 50px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 25px;
-            height: 25px;
-            background: radial-gradient(circle at 30% 30%, #fff, #ccc);
-            border-radius: 50%;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
-            z-index: 10;
-            transition: none;
-        }
-
-        .ball-shadow {
-            position: absolute;
-            bottom: 45px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 20px;
-            height: 8px;
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 50%;
-            z-index: 9;
-            opacity: 0.8;
-        }
-
-        .aim-cursor {
-            position: absolute;
-            width: 20px;
-            height: 20px;
-            border: 2px solid #FFD700;
-            border-radius: 50%;
-            pointer-events: none;
-            z-index: 15;
-            display: none;
-        }
-
-        .aim-cursor::before,
-        .aim-cursor::after {
-            content: '';
-            position: absolute;
-            background: #FFD700;
-        }
-
-        .aim-cursor::before {
-            width: 2px;
-            height: 10px;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        .aim-cursor::after {
-            width: 10px;
-            height: 2px;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
+            0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.3); }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
         }
 
         .start-next-btn {
@@ -398,109 +288,153 @@
             bottom: 20px;
             left: 50%;
             transform: translateX(-50%);
-            padding: 15px 40px;
-            font-size: 1.2em;
-            background: linear-gradient(135deg, #FFD700, #FFA500);
+            padding: 18px 45px;
+            font-size: 1.3em;
+            background: linear-gradient(135deg, #FFD700, #FF8C00);
             color: #333;
             border: none;
-            border-radius: 10px;
+            border-radius: 12px;
             cursor: pointer;
-            z-index: 10;
+            z-index: 100;
             display: none;
             font-weight: bold;
             transition: all 0.3s;
+            box-shadow: 0 5px 20px rgba(255, 215, 0, 0.5);
+            pointer-events: auto;
         }
 
         .start-next-btn:hover {
             transform: translateX(-50%) scale(1.05);
+            box-shadow: 0 10px 30px rgba(255, 215, 0, 0.7);
         }
 
         .mode-indicator {
             position: absolute;
-            top: 100px;
+            top: 90px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.7);
-            padding: 10px 25px;
-            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 30px;
+            border-radius: 12px;
             color: white;
-            font-size: 1.3em;
-            z-index: 10;
+            font-size: 1.4em;
+            z-index: 100;
+            border: 2px solid rgba(255, 255, 255, 0.3);
         }
 
         .hidden {
             display: none !important;
         }
+
+        .camera-controls {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border-radius: 10px;
+            color: white;
+            font-size: 0.9em;
+            z-index: 100;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .goal-line-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 0, 0, 0.9);
+            padding: 20px 40px;
+            border-radius: 10px;
+            color: white;
+            font-size: 2em;
+            font-weight: bold;
+            z-index: 200;
+            display: none;
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.5);
+        }
+
+        .goal-line-indicator.show {
+            display: block;
+            animation: flash 0.5s ease-out;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
     </style>
 </head>
 <body>
     <div class="game-container">
-        <div class="start-screen" id="startScreen">
-            <h1 class="title">⚽ 点球大战 ⚽</h1>
-            <div class="mode-buttons">
-                <button class="mode-btn player-btn" id="playerBtn">球员模式</button>
-                <button class="mode-btn goalie-btn" id="goalieBtn">门将模式</button>
-            </div>
-        </div>
-
-        <div class="game-over-screen" id="gameOverScreen">
-            <h1 class="title">比赛结束</h1>
-            <div class="winner-text" id="winnerText"></div>
-            <div class="final-score" id="finalScore"></div>
-            <button class="play-again-btn" id="playAgainBtn">再玩一次</button>
-        </div>
-
-        <div class="game-hud" id="gameHud">
-            <div class="score-board">
-                <div class="score">
-                    <div class="player-score">
-                        <span>球员</span>
-                        <span class="score-number" id="playerScore">0</span>
-                    </div>
-                    <div style="font-size: 2em; color: #fff;">:</div>
-                    <div class="goalie-score">
-                        <span>门将</span>
-                        <span class="score-number" id="goalieScore">0</span>
-                    </div>
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="ui-overlay">
+            <div class="start-screen" id="startScreen">
+                <h1 class="title">⚽ 点球大战 ⚽</h1>
+                <div class="mode-buttons">
+                    <button class="mode-btn player-btn" id="playerBtn">
+                        前锋模式<br>
+                        <span style="font-size: 0.6em; opacity: 0.8;">按住蓄力，瞄准射门</span>
+                    </button>
+                    <button class="mode-btn goalie-btn" id="goalieBtn">
+                        门将模式<br>
+                        <span style="font-size: 0.6em; opacity: 0.8;">预判方向，飞身扑救</span>
+                    </button>
                 </div>
             </div>
-            <div class="round-info">
-                <span>第 <span id="currentRound">1</span> / 5 回合</span>
+
+            <div class="game-over-screen" id="gameOverScreen">
+                <h1 class="title">比赛结束</h1>
+                <div class="winner-text" id="winnerText"></div>
+                <div class="final-score" id="finalScore"></div>
+                <button class="play-again-btn" id="playAgainBtn">再玩一次</button>
             </div>
-        </div>
 
-        <div class="mode-indicator hidden" id="modeIndicator"></div>
-
-        <div class="game-field" id="gameField">
-            <div class="field">
-                <div class="field-lines">
-                    <div class="goal-area"></div>
-                    <div class="goal">
-                        <div class="goal-net"></div>
+            <div class="game-hud" id="gameHud">
+                <div class="score-board">
+                    <div class="score">
+                        <div class="player-score">
+                            <span>你</span>
+                            <span class="score-number" id="playerScore">0</span>
+                        </div>
+                        <div style="font-size: 2.5em; color: #fff; padding: 0 20px;">:</div>
+                        <div class="goalie-score">
+                            <span>对手</span>
+                            <span class="score-number" id="goalieScore">0</span>
+                        </div>
                     </div>
                 </div>
+                <div class="round-info">
+                    <span>第 <span id="currentRound">1</span> / 5 回合</span>
+                </div>
             </div>
-            <div class="goalkeeper" id="goalkeeper"></div>
-            <div class="ball" id="ball"></div>
-            <div class="ball-shadow" id="ballShadow"></div>
+
+            <div class="mode-indicator hidden" id="modeIndicator"></div>
+
+            <div class="power-bar-container" id="powerBarContainer">
+                <div class="power-bar" id="powerBar"></div>
+                <div class="power-text" id="powerText">力度: 0%</div>
+            </div>
+
+            <div class="instruction" id="instruction"></div>
+
+            <div class="result-message" id="resultMessage"></div>
+
+            <button class="start-next-btn" id="startNextBtn"></button>
+
+            <div class="camera-controls">
+                鼠标: 旋转视角 | 滚轮: 缩放
+            </div>
+
+            <div class="goal-line-indicator" id="goalLineIndicator"></div>
         </div>
-
-        <div class="power-bar-container" id="powerBarContainer">
-            <div class="power-bar" id="powerBar"></div>
-            <div class="power-text" id="powerText">力度: 0%</div>
-        </div>
-
-        <div class="instruction" id="instruction"></div>
-
-        <div class="result-message" id="resultMessage"></div>
-
-        <div class="aim-cursor" id="aimCursor"></div>
-
-        <button class="start-next-btn" id="startNextBtn"></button>
     </div>
 
     <script>
-        class PenaltyGame {
+        class PenaltyGame3D {
             constructor() {
                 this.gameState = {
                     mode: null,
@@ -515,7 +449,9 @@
                     power: 0,
                     holdTime: 0,
                     isCharging: false,
-                    animationFrame: null
+                    animationFrame: null,
+                    roundCompleted: false,
+                    isRoundActive: false
                 };
 
                 this.elements = {
@@ -527,24 +463,608 @@
                     playerScore: document.getElementById('playerScore'),
                     goalieScore: document.getElementById('goalieScore'),
                     currentRound: document.getElementById('currentRound'),
-                    gameField: document.getElementById('gameField'),
-                    ball: document.getElementById('ball'),
-                    ballShadow: document.getElementById('ballShadow'),
-                    goalkeeper: document.getElementById('goalkeeper'),
                     powerBarContainer: document.getElementById('powerBarContainer'),
                     powerBar: document.getElementById('powerBar'),
                     powerText: document.getElementById('powerText'),
                     instruction: document.getElementById('instruction'),
                     resultMessage: document.getElementById('resultMessage'),
-                    aimCursor: document.getElementById('aimCursor'),
                     startNextBtn: document.getElementById('startNextBtn'),
                     winnerText: document.getElementById('winnerText'),
                     finalScore: document.getElementById('finalScore'),
                     modeIndicator: document.getElementById('modeIndicator'),
-                    gameHud: document.getElementById('gameHud')
+                    goalLineIndicator: document.getElementById('goalLineIndicator')
                 };
 
+                this.initThreeJS();
                 this.init();
+            }
+
+            initThreeJS() {
+                // 场景
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x87CEEB); // 天空蓝
+
+                // 相机
+                this.camera = new THREE.PerspectiveCamera(
+                    60,
+                    window.innerWidth / window.innerHeight,
+                    0.1,
+                    1000
+                );
+                this.camera.position.set(0, 5, 15); // 初始相机位置，有"站起来"的感觉
+                this.camera.lookAt(0, 0, 0);
+
+                // 渲染器
+                this.renderer = new THREE.WebGLRenderer({ 
+                    canvas: document.getElementById('gameCanvas'),
+                    antialias: true 
+                });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                // 控制器
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.screenSpacePanning = false;
+                this.controls.minDistance = 5;
+                this.controls.maxDistance = 30;
+                this.controls.maxPolarAngle = Math.PI / 2;
+                
+                // Raycaster用于检测鼠标点击的3D位置
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+                
+                // 创建一个不可见的球门平面用于检测点击
+                const goalPlaneGeometry = new THREE.PlaneGeometry(8, 3);
+                const goalPlaneMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00ff00, 
+                    transparent: true, 
+                    opacity: 0.0 
+                });
+                this.goalPlane = new THREE.Mesh(goalPlaneGeometry, goalPlaneMaterial);
+                this.goalPlane.position.set(0, 1.5, 0.05); // 球门线后一点点
+                this.scene.add(this.goalPlane);
+                
+                // 创建瞄准指示器
+                this.createAimIndicator();
+
+                // 灯光
+                this.setupLights();
+
+                // 创建场景对象
+                this.createPitch();
+                this.createGoal();
+                this.createBall();
+                this.createPlayers();
+                this.createGoalLineIndicator();
+
+                // 动画循环
+                this.animate();
+
+                // 窗口大小调整
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+            }
+
+            setupLights() {
+                // 环境光
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                // 主光源（模拟太阳）
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(10, 20, 10);
+                directionalLight.castShadow = true;
+                directionalLight.shadow.mapSize.width = 2048;
+                directionalLight.shadow.mapSize.height = 2048;
+                directionalLight.shadow.camera.near = 0.5;
+                directionalLight.shadow.camera.far = 50;
+                directionalLight.shadow.camera.left = -20;
+                directionalLight.shadow.camera.right = 20;
+                directionalLight.shadow.camera.top = 20;
+                directionalLight.shadow.camera.bottom = -20;
+                this.scene.add(directionalLight);
+
+                // 补光
+                const fillLight = new THREE.DirectionalLight(0xffffff, 0.3);
+                fillLight.position.set(-10, 10, -10);
+                this.scene.add(fillLight);
+            }
+
+            createPitch() {
+                // 草地
+                const pitchGeometry = new THREE.PlaneGeometry(30, 40);
+                const pitchMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x2E7D32,
+                    roughness: 0.8,
+                    metalness: 0.2
+                });
+                this.pitch = new THREE.Mesh(pitchGeometry, pitchMaterial);
+                this.pitch.rotation.x = -Math.PI / 2;
+                this.pitch.receiveShadow = true;
+                this.scene.add(this.pitch);
+
+                // 草地纹理（使用棋盘格模拟）
+                const textureLoader = new THREE.TextureLoader();
+                // 创建简单的棋盘格纹理
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const context = canvas.getContext('2d');
+                
+                // 绘制棋盘格
+                const size = 64;
+                for (let y = 0; y < 8; y++) {
+                    for (let x = 0; x < 8; x++) {
+                        context.fillStyle = (x + y) % 2 === 0 ? '#2E7D32' : '#388E3C';
+                        context.fillRect(x * size, y * size, size, size);
+                    }
+                }
+                
+                const grassTexture = new THREE.CanvasTexture(canvas);
+                grassTexture.wrapS = THREE.RepeatWrapping;
+                grassTexture.wrapT = THREE.RepeatWrapping;
+                grassTexture.repeat.set(10, 15);
+                
+                const detailedPitchMaterial = new THREE.MeshStandardMaterial({
+                    map: grassTexture,
+                    roughness: 0.8,
+                    metalness: 0.2
+                });
+                this.pitch.material = detailedPitchMaterial;
+
+                // 场地线
+                this.createPitchLines();
+
+                // 点球点
+                const penaltySpotGeometry = new THREE.CircleGeometry(0.15, 32);
+                const penaltySpotMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+                this.penaltySpot = new THREE.Mesh(penaltySpotGeometry, penaltySpotMaterial);
+                this.penaltySpot.rotation.x = -Math.PI / 2;
+                this.penaltySpot.position.set(0, 0.01, -11);
+                this.scene.add(this.penaltySpot);
+            }
+
+            createPitchLines() {
+                const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+                const lineWidth = 0.1;
+
+                // 边线
+                const edgeGeometry = new THREE.PlaneGeometry(30, lineWidth);
+                const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+                
+                // 底线（球门线）- 这是真正的进球线，球必须完全越过这条线才算进球
+                const goalLine = new THREE.Mesh(
+                    new THREE.PlaneGeometry(7.32, lineWidth),
+                    edgeMaterial
+                );
+                goalLine.rotation.x = -Math.PI / 2;
+                goalLine.position.set(0, 0.01, 0);
+                this.scene.add(goalLine);
+                this.goalLine = goalLine;
+
+                // 另一条底线（场地另一端）
+                const backLine = new THREE.Mesh(
+                    new THREE.PlaneGeometry(30, lineWidth),
+                    edgeMaterial
+                );
+                backLine.rotation.x = -Math.PI / 2;
+                backLine.position.set(0, 0.01, -40);
+                this.scene.add(backLine);
+
+                // 左边线
+                const leftLine = new THREE.Mesh(
+                    new THREE.PlaneGeometry(lineWidth, 40),
+                    edgeMaterial
+                );
+                leftLine.rotation.x = -Math.PI / 2;
+                leftLine.position.set(-15, 0.01, -20);
+                this.scene.add(leftLine);
+
+                // 右边线
+                const rightLine = new THREE.Mesh(
+                    new THREE.PlaneGeometry(lineWidth, 40),
+                    edgeMaterial
+                );
+                rightLine.rotation.x = -Math.PI / 2;
+                rightLine.position.set(15, 0.01, -20);
+                this.scene.add(rightLine);
+
+                // 中线
+                const centerLine = new THREE.Mesh(
+                    new THREE.PlaneGeometry(30, lineWidth),
+                    edgeMaterial
+                );
+                centerLine.rotation.x = -Math.PI / 2;
+                centerLine.position.set(0, 0.01, -20);
+                this.scene.add(centerLine);
+
+                // 中圈
+                const centerCircleGeometry = new THREE.RingGeometry(9.15, 9.15 + lineWidth, 64);
+                const centerCircle = new THREE.Mesh(centerCircleGeometry, edgeMaterial);
+                centerCircle.rotation.x = -Math.PI / 2;
+                centerCircle.position.set(0, 0.01, -20);
+                this.scene.add(centerCircle);
+
+                // 罚球区 - 从球门线（z=0）向场地内延伸16.5米
+                const penaltyAreaGeometry = new THREE.BufferGeometry();
+                const penaltyAreaPoints = [];
+                penaltyAreaPoints.push(
+                    new THREE.Vector3(-20.16, 0.01, 0),
+                    new THREE.Vector3(-20.16, 0.01, -16.5),
+                    new THREE.Vector3(20.16, 0.01, -16.5),
+                    new THREE.Vector3(20.16, 0.01, 0)
+                );
+                penaltyAreaGeometry.setFromPoints(penaltyAreaPoints);
+                const penaltyAreaLine = new THREE.LineLoop(penaltyAreaGeometry, lineMaterial);
+                this.scene.add(penaltyAreaLine);
+
+                // 球门区 - 从球门线（z=0）向场地内延伸5.5米
+                const goalAreaGeometry = new THREE.BufferGeometry();
+                const goalAreaPoints = [];
+                goalAreaPoints.push(
+                    new THREE.Vector3(-9.16, 0.01, 0),
+                    new THREE.Vector3(-9.16, 0.01, -5.5),
+                    new THREE.Vector3(9.16, 0.01, -5.5),
+                    new THREE.Vector3(9.16, 0.01, 0)
+                );
+                goalAreaGeometry.setFromPoints(goalAreaPoints);
+                const goalAreaLine = new THREE.LineLoop(goalAreaGeometry, lineMaterial);
+                this.scene.add(goalAreaLine);
+            }
+
+            createGoal() {
+                // 球门柱和横梁
+                const postMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xffffff,
+                    metalness: 0.8,
+                    roughness: 0.2
+                });
+
+                // 左门柱
+                const leftPostGeometry = new THREE.CylinderGeometry(0.12, 0.12, 2.44, 16);
+                this.leftPost = new THREE.Mesh(leftPostGeometry, postMaterial);
+                this.leftPost.position.set(-3.66, 1.22, 0);
+                this.leftPost.castShadow = true;
+                this.scene.add(this.leftPost);
+
+                // 右门柱
+                this.rightPost = new THREE.Mesh(leftPostGeometry, postMaterial);
+                this.rightPost.position.set(3.66, 1.22, 0);
+                this.rightPost.castShadow = true;
+                this.scene.add(this.rightPost);
+
+                // 横梁
+                const crossbarGeometry = new THREE.CylinderGeometry(0.12, 0.12, 7.32, 16);
+                this.crossbar = new THREE.Mesh(crossbarGeometry, postMaterial);
+                this.crossbar.rotation.z = Math.PI / 2;
+                this.crossbar.position.set(0, 2.44, 0);
+                this.crossbar.castShadow = true;
+                this.scene.add(this.crossbar);
+
+                // 球网
+                this.createGoalNet();
+            }
+
+            createGoalNet() {
+                // 球网使用线条创建
+                const netMaterial = new THREE.LineBasicMaterial({ 
+                    color: 0xffffff, 
+                    transparent: true, 
+                    opacity: 0.6 
+                });
+
+                // 创建网格线
+                const createGrid = (points, width, height, depth, isBack) => {
+                    const gridPoints = [];
+                    const segmentsX = 10;
+                    const segmentsY = 5;
+
+                    if (isBack) {
+                        // 后网：X-Y平面，在球门线后1米处（z=1）
+                        for (let i = 0; i <= segmentsX; i++) {
+                            const x = -width/2 + (i / segmentsX) * width;
+                            gridPoints.push(new THREE.Vector3(x, 0, 1));
+                            gridPoints.push(new THREE.Vector3(x, height, 1));
+                        }
+                        for (let j = 0; j <= segmentsY; j++) {
+                            const y = (j / segmentsY) * height;
+                            gridPoints.push(new THREE.Vector3(-width/2, y, 1));
+                            gridPoints.push(new THREE.Vector3(width/2, y, 1));
+                        }
+                    } else {
+                        // 侧网：Y-Z平面，从球门线（z=0）到后网（z=1）
+                        const side = width > 0 ? 1 : -1;
+                        const xPos = Math.abs(width);
+                        for (let i = 0; i <= 2; i++) {
+                            const z = 0 + (i / 2) * 1;
+                            gridPoints.push(new THREE.Vector3(side * xPos, 0, z));
+                            gridPoints.push(new THREE.Vector3(side * xPos, height, z));
+                        }
+                        for (let j = 0; j <= segmentsY; j++) {
+                            const y = (j / segmentsY) * height;
+                            gridPoints.push(new THREE.Vector3(side * xPos, y, 0));
+                            gridPoints.push(new THREE.Vector3(side * xPos, y, 1));
+                        }
+                    }
+
+                    const geometry = new THREE.BufferGeometry().setFromPoints(gridPoints);
+                    return new THREE.LineSegments(geometry, netMaterial);
+                };
+
+                // 后网
+                const backNet = createGrid([], 7.32, 2.44, 1, true);
+                this.scene.add(backNet);
+
+                // 左网
+                const leftNet = createGrid([], -3.66, 2.44, 0, false);
+                this.scene.add(leftNet);
+
+                // 右网
+                const rightNet = createGrid([], 3.66, 2.44, 0, false);
+                this.scene.add(rightNet);
+            }
+
+            createBall() {
+                // 足球
+                const ballGeometry = new THREE.SphereGeometry(0.11, 32, 32);
+                
+                // 创建足球纹理
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const context = canvas.getContext('2d');
+                
+                // 白色背景
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, 512, 512);
+                
+                // 绘制黑色五边形（简化版）
+                context.fillStyle = '#000000';
+                const pentagons = [
+                    { x: 256, y: 100 },
+                    { x: 150, y: 200 },
+                    { x: 362, y: 200 },
+                    { x: 200, y: 350 },
+                    { x: 312, y: 350 },
+                    { x: 256, y: 450 }
+                ];
+                
+                pentagons.forEach(p => {
+                    context.beginPath();
+                    const size = 40;
+                    for (let i = 0; i < 5; i++) {
+                        const angle = (i * 2 * Math.PI / 5) - Math.PI / 2;
+                        const x = p.x + size * Math.cos(angle);
+                        const y = p.y + size * Math.sin(angle);
+                        if (i === 0) context.moveTo(x, y);
+                        else context.lineTo(x, y);
+                    }
+                    context.closePath();
+                    context.fill();
+                });
+                
+                const ballTexture = new THREE.CanvasTexture(canvas);
+                
+                const ballMaterial = new THREE.MeshStandardMaterial({ 
+                    map: ballTexture,
+                    roughness: 0.3,
+                    metalness: 0.1
+                });
+                
+                this.ball = new THREE.Mesh(ballGeometry, ballMaterial);
+                this.ball.position.set(0, 0.11, -11); // 点球点位置
+                this.ball.castShadow = true;
+                this.ball.receiveShadow = true;
+                this.scene.add(this.ball);
+
+                // 球的初始位置
+                this.ballStartPosition = { x: 0, y: 0.11, z: -11 };
+            }
+
+            createPlayers() {
+                // 前锋
+                this.createStriker();
+                
+                // 守门员
+                this.createGoalkeeper();
+            }
+
+            createStriker() {
+                // 简单的人形模型
+                const strikerGroup = new THREE.Group();
+                
+                // 身体（使用BoxGeometry替代CapsuleGeometry）
+                const bodyGeometry = new THREE.BoxGeometry(0.6, 0.8, 0.4);
+                const bodyMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x1976D2, // 蓝色球衣
+                    roughness: 0.7
+                });
+                const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                body.position.y = 1.2;
+                body.castShadow = true;
+                strikerGroup.add(body);
+                
+                // 头
+                const headGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+                const headMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xFFCCBC, // 肤色
+                    roughness: 0.8
+                });
+                const head = new THREE.Mesh(headGeometry, headMaterial);
+                head.position.y = 2.0;
+                head.castShadow = true;
+                strikerGroup.add(head);
+                
+                // 腿
+                const legGeometry = new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8);
+                const legMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x0D47A1, // 深蓝色球裤
+                    roughness: 0.7
+                });
+                
+                const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+                leftLeg.position.set(-0.15, 0.4, 0);
+                leftLeg.castShadow = true;
+                strikerGroup.add(leftLeg);
+                
+                const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+                rightLeg.position.set(0.15, 0.4, 0);
+                rightLeg.castShadow = true;
+                strikerGroup.add(rightLeg);
+                
+                // 手臂
+                const armGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.6, 8);
+                const armMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x1976D2, // 蓝色球衣
+                    roughness: 0.7
+                });
+                
+                const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+                leftArm.position.set(-0.45, 1.3, 0);
+                leftArm.rotation.z = Math.PI / 6;
+                leftArm.castShadow = true;
+                strikerGroup.add(leftArm);
+                
+                const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+                rightArm.position.set(0.45, 1.3, 0);
+                rightArm.rotation.z = -Math.PI / 6;
+                rightArm.castShadow = true;
+                strikerGroup.add(rightArm);
+                
+                this.striker = strikerGroup;
+                this.striker.position.set(0, 0, -12); // 站在球后面
+                this.scene.add(this.striker);
+                
+                // 保存初始位置
+                this.strikerStartPosition = { x: 0, y: 0, z: -12 };
+            }
+
+            createGoalkeeper() {
+                // 简单的人形模型
+                const goalieGroup = new THREE.Group();
+                
+                // 身体（使用BoxGeometry替代CapsuleGeometry）
+                const bodyGeometry = new THREE.BoxGeometry(0.6, 0.8, 0.4);
+                const bodyMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xFF5722, // 橙色球衣
+                    roughness: 0.7
+                });
+                const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                body.position.y = 1.2;
+                body.castShadow = true;
+                goalieGroup.add(body);
+                
+                // 头
+                const headGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+                const headMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xFFCCBC, // 肤色
+                    roughness: 0.8
+                });
+                const head = new THREE.Mesh(headGeometry, headMaterial);
+                head.position.y = 2.0;
+                head.castShadow = true;
+                goalieGroup.add(head);
+                
+                // 腿
+                const legGeometry = new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8);
+                const legMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x333333, // 黑色球裤
+                    roughness: 0.7
+                });
+                
+                const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+                leftLeg.position.set(-0.15, 0.4, 0);
+                leftLeg.castShadow = true;
+                goalieGroup.add(leftLeg);
+                
+                const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+                rightLeg.position.set(0.15, 0.4, 0);
+                rightLeg.castShadow = true;
+                goalieGroup.add(rightLeg);
+                
+                // 手臂（张开的）
+                const armGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.8, 8);
+                const armMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xFF5722, // 橙色球衣
+                    roughness: 0.7
+                });
+                
+                const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+                leftArm.position.set(-0.6, 1.2, 0);
+                leftArm.rotation.z = Math.PI / 2;
+                leftArm.castShadow = true;
+                goalieGroup.add(leftArm);
+                
+                const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+                rightArm.position.set(0.6, 1.2, 0);
+                rightArm.rotation.z = -Math.PI / 2;
+                rightArm.castShadow = true;
+                goalieGroup.add(rightArm);
+                
+                this.goalie = goalieGroup;
+                this.goalie.position.set(0, 0, -0.5); // 站在球门线前（球门线在z=0）
+                this.scene.add(this.goalie);
+                
+                // 保存初始位置
+                this.goalieStartPosition = { x: 0, y: 0, z: -0.5 };
+            }
+
+            createGoalLineIndicator() {
+                // 门线检测的3D指示器 - 显示在球门线后（z>0），表示球已越过门线
+                const indicatorGeometry = new THREE.BoxGeometry(8, 3, 0.1);
+                const indicatorMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0xff0000,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                this.goalLine3DIndicator = new THREE.Mesh(indicatorGeometry, indicatorMaterial);
+                this.goalLine3DIndicator.position.set(0, 1.5, 0.1); // 球门线后一点点
+                this.goalLine3DIndicator.visible = false;
+                this.scene.add(this.goalLine3DIndicator);
+            }
+            
+            createAimIndicator() {
+                // 瞄准指示器 - 一个发光的球体
+                const indicatorGeometry = new THREE.SphereGeometry(0.15, 16, 16);
+                const indicatorMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00ff00,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                this.aimIndicator = new THREE.Mesh(indicatorGeometry, indicatorMaterial);
+                this.aimIndicator.position.set(0, 1.5, 0);
+                this.aimIndicator.visible = false;
+                this.scene.add(this.aimIndicator);
+                
+                // 添加一个更大的半透明光环
+                const ringGeometry = new THREE.RingGeometry(0.2, 0.25, 32);
+                const ringMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00ff00,
+                    transparent: true,
+                    opacity: 0.5,
+                    side: THREE.DoubleSide
+                });
+                this.aimRing = new THREE.Mesh(ringGeometry, ringMaterial);
+                this.aimRing.rotation.x = -Math.PI / 2;
+                this.aimRing.position.set(0, 1.5, 0);
+                this.aimRing.visible = false;
+                this.scene.add(this.aimRing);
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                
+                // 更新控制器
+                this.controls.update();
+                
+                // 渲染场景
+                this.renderer.render(this.scene, this.camera);
             }
 
             init() {
@@ -553,10 +1073,11 @@
                 this.elements.playAgainBtn.addEventListener('click', () => this.restartGame());
                 this.elements.startNextBtn.addEventListener('click', () => this.startRound());
 
-                this.elements.gameField.addEventListener('mousedown', (e) => this.handleMouseDown(e));
-                this.elements.gameField.addEventListener('mousemove', (e) => this.handleMouseMove(e));
-                this.elements.gameField.addEventListener('mouseup', (e) => this.handleMouseUp(e));
-                this.elements.gameField.addEventListener('mouseleave', (e) => this.handleMouseUp(e));
+                // 鼠标事件
+                this.renderer.domElement.addEventListener('mousedown', (e) => this.handleMouseDown(e));
+                this.renderer.domElement.addEventListener('mousemove', (e) => this.handleMouseMove(e));
+                this.renderer.domElement.addEventListener('mouseup', (e) => this.handleMouseUp(e));
+                this.renderer.domElement.addEventListener('mouseleave', (e) => this.handleMouseUp(e));
             }
 
             async selectMode(mode) {
@@ -574,24 +1095,45 @@
                     console.error('Error setting mode:', error);
                 }
 
-                this.elements.modeIndicator.textContent = mode === 'player' ? '球员模式' : '门将模式';
+                this.elements.modeIndicator.textContent = mode === 'player' ? '前锋模式 - 射门得分！' : '门将模式 - 扑救防守！';
                 this.elements.modeIndicator.classList.remove('hidden');
                 
                 this.updateUI();
                 this.elements.startNextBtn.textContent = '开始比赛';
                 this.elements.startNextBtn.style.display = 'block';
-                this.elements.instruction.textContent = mode === 'player' 
-                    ? '点击并按住鼠标蓄力，瞄准球门后松开射门'
-                    : '点击球门方向进行扑救，预判AI的射门方向';
+                
+                if (mode === 'player') {
+                    this.elements.instruction.textContent = '点击球门区域并按住鼠标蓄力，松开射门！';
+                } else {
+                    this.elements.instruction.textContent = '点击球门方向，预判AI的射门位置进行扑救！';
+                }
+
+                // 调整相机位置，给人"站起来"的感觉
+                if (mode === 'player') {
+                    // 前锋视角：站在球后面，看向球门
+                    this.camera.position.set(0, 2, -14);
+                    this.camera.lookAt(0, 1, 0);
+                } else {
+                    // 门将视角：站在球门前，看向球场
+                    this.camera.position.set(0, 2, 13);
+                    this.camera.lookAt(0, 1, 0);
+                }
+                this.controls.update();
             }
 
             async startRound() {
                 this.elements.startNextBtn.style.display = 'none';
                 this.elements.resultMessage.classList.remove('show');
                 this.elements.resultMessage.className = 'result-message';
+                this.elements.goalLineIndicator.classList.remove('show');
+                this.goalLine3DIndicator.visible = false;
                 
                 this.resetBallPosition();
                 this.resetGoalkeeperPosition();
+                this.resetStrikerPosition();
+                
+                this.gameState.isRoundActive = true;
+                this.gameState.roundCompleted = false;
                 
                 try {
                     const response = await fetch('/api/round/start', {
@@ -605,10 +1147,10 @@
                     
                     if (this.gameState.mode === 'player') {
                         this.elements.powerBarContainer.style.display = 'block';
-                        this.elements.instruction.textContent = '点击并按住鼠标蓄力，松开射门！';
+                        this.elements.instruction.textContent = '点击球门区域，按住鼠标蓄力，瞄准后松开射门！';
                     } else {
                         this.elements.powerBarContainer.style.display = 'none';
-                        this.elements.instruction.textContent = '预判AI射门方向，点击球门进行扑救！';
+                        this.elements.instruction.textContent = 'AI前锋即将射门！点击球门方向进行扑救！';
                     }
                 } catch (error) {
                     console.error('Error starting round:', error);
@@ -618,29 +1160,89 @@
             handleMouseDown(e) {
                 if (this.gameState.gameOver) return;
                 
+                // 更新鼠标位置
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                
                 if (this.gameState.mode === 'player') {
-                    const rect = this.elements.gameField.getBoundingClientRect();
-                    this.gameState.isCharging = true;
-                    this.gameState.powerStart = Date.now();
-                    this.gameState.aimX = e.clientX - rect.left - rect.width / 2;
-                    this.gameState.aimY = rect.height / 2 - (e.clientY - rect.top);
+                    // 使用Raycaster检测点击位置
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObject(this.goalPlane);
                     
-                    this.elements.aimCursor.style.display = 'block';
-                    this.updateAimCursor(e.clientX, e.clientY);
+                    if (intersects.length > 0) {
+                        // 点击在球门区域内
+                        const point = intersects[0].point;
+                        
+                        this.gameState.isCharging = true;
+                        this.gameState.powerStart = Date.now();
+                        
+                        // 计算瞄准位置（转换为后端期望的百分比）
+                        // point.x: -4到4 → -3.66到3.66米 → -100到100
+                        // point.y: 0到3 → 0到2.44米 → 0到100
+                        
+                        const clampedX = Math.max(-3.66, Math.min(3.66, point.x));
+                        const clampedY = Math.max(0, Math.min(2.44, point.y));
+                        
+                        this.gameState.aimX = (clampedX / 3.66) * 100;
+                        this.gameState.aimY = (clampedY / 2.44) * 100;
+                        
+                        // 显示瞄准指示器
+                        this.updateAimIndicator(point);
+                        this.aimIndicator.visible = true;
+                        this.aimRing.visible = true;
+                        
+                        // 禁用OrbitControls，避免干扰
+                        this.controls.enabled = false;
+                        
+                        this.animatePowerBar();
+                    }
+                } else if (this.gameState.mode === 'goalie') {
+                    // 门将模式也使用Raycaster
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObject(this.goalPlane);
                     
-                    this.animatePowerBar();
+                    if (intersects.length > 0 && this.gameState.isRoundActive && !this.gameState.roundCompleted) {
+                        const point = intersects[0].point;
+                        
+                        // 转换为百分比
+                        const diveX = (point.x / 3.66) * 100;
+                        const diveY = (point.y / 2.44) * 100;
+                        
+                        // 门将扑救动画
+                        this.animateGoalieDive(diveX, diveY);
+                        
+                        this.executeGoalieSave(diveX, diveY);
+                    }
                 }
             }
 
             handleMouseMove(e) {
                 if (this.gameState.gameOver) return;
                 
-                const rect = this.elements.gameField.getBoundingClientRect();
+                // 更新鼠标位置
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
                 
                 if (this.gameState.mode === 'player' && this.gameState.isCharging) {
-                    this.gameState.aimX = e.clientX - rect.left - rect.width / 2;
-                    this.gameState.aimY = rect.height / 2 - (e.clientY - rect.top);
-                    this.updateAimCursor(e.clientX, e.clientY);
+                    // 使用Raycaster检测当前位置
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObject(this.goalPlane);
+                    
+                    if (intersects.length > 0) {
+                        const point = intersects[0].point;
+                        
+                        // 计算瞄准位置
+                        const clampedX = Math.max(-3.66, Math.min(3.66, point.x));
+                        const clampedY = Math.max(0, Math.min(2.44, point.y));
+                        
+                        this.gameState.aimX = (clampedX / 3.66) * 100;
+                        this.gameState.aimY = (clampedY / 2.44) * 100;
+                        
+                        // 更新瞄准指示器位置
+                        this.updateAimIndicator(point);
+                    }
                 }
             }
 
@@ -648,24 +1250,60 @@
                 if (this.gameState.gameOver) return;
                 
                 if (this.gameState.mode === 'player' && this.gameState.isCharging) {
+                    if (!this.gameState.isRoundActive || this.gameState.roundCompleted) {
+                        // 重置状态
+                        this.gameState.isCharging = false;
+                        this.aimIndicator.visible = false;
+                        this.aimRing.visible = false;
+                        this.controls.enabled = true;
+                        return;
+                    }
+                    
                     this.gameState.isCharging = false;
                     if (this.gameState.animationFrame) {
                         cancelAnimationFrame(this.gameState.animationFrame);
                     }
                     
+                    // 隐藏瞄准指示器
+                    this.aimIndicator.visible = false;
+                    this.aimRing.visible = false;
+                    
+                    // 重新启用OrbitControls
+                    this.controls.enabled = true;
+                    
                     this.gameState.holdTime = (Date.now() - this.gameState.powerStart) / 1000;
                     this.gameState.power = this.calculatePower(this.gameState.holdTime);
                     
-                    this.elements.aimCursor.style.display = 'none';
                     this.elements.powerBarContainer.style.display = 'none';
                     
-                    await this.executePlayerShot();
-                } else if (this.gameState.mode === 'goalie') {
-                    const rect = this.elements.gameField.getBoundingClientRect();
-                    const diveX = (e.clientX - rect.left - rect.width / 2) * 0.6;
-                    const diveY = (rect.height / 2 - (e.clientY - rect.top)) * 0.4;
+                    // 前锋射门动画
+                    this.animateStrikerKick();
                     
-                    await this.executeGoalieSave(diveX, diveY);
+                    await this.executePlayerShot();
+                }
+            }
+            
+            updateAimIndicator(point) {
+                // 更新瞄准指示器的位置
+                // 限制在球门范围内
+                const clampedX = Math.max(-3.66, Math.min(3.66, point.x));
+                const clampedY = Math.max(0, Math.min(2.44, point.y));
+                
+                this.aimIndicator.position.set(clampedX, clampedY, 0.05);
+                this.aimRing.position.set(clampedX, clampedY, 0.05);
+                
+                // 根据力度改变颜色
+                if (this.gameState.isCharging) {
+                    const elapsed = (Date.now() - this.gameState.powerStart) / 1000;
+                    const power = this.calculatePower(elapsed);
+                    
+                    // 力度越大，颜色越偏向红色
+                    const green = Math.max(0, 255 - Math.floor(power * 2.55));
+                    const red = Math.min(255, Math.floor(power * 2.55));
+                    const color = new THREE.Color(red / 255, green / 255, 0);
+                    
+                    this.aimIndicator.material.color = color;
+                    this.aimRing.material.color = color;
                 }
             }
 
@@ -685,20 +1323,25 @@
                     this.elements.powerBar.style.width = power + '%';
                     this.elements.powerText.textContent = `力度: ${Math.round(power)}%`;
                     
+                    // 更新瞄准指示器的颜色（根据力度）
+                    if (this.aimIndicator.visible) {
+                        // 力度越大，颜色越偏向红色
+                        const green = Math.max(0, 255 - Math.floor(power * 2.55));
+                        const red = Math.min(255, Math.floor(power * 2.55));
+                        const color = new THREE.Color(red / 255, green / 255, 0);
+                        
+                        this.aimIndicator.material.color = color;
+                        this.aimRing.material.color = color;
+                    }
+                    
                     this.gameState.animationFrame = requestAnimationFrame(animate);
                 };
                 animate();
             }
 
-            updateAimCursor(x, y) {
-                const rect = this.elements.gameField.getBoundingClientRect();
-                this.elements.aimCursor.style.left = (x - rect.left - 10) + 'px';
-                this.elements.aimCursor.style.top = (y - rect.top - 10) + 'px';
-            }
-
             async executePlayerShot() {
                 const targetX = this.gameState.aimX;
-                const targetY = Math.max(10, this.gameState.aimY);
+                const targetY = this.gameState.aimY;
                 
                 try {
                     const response = await fetch('/api/player/shoot', {
@@ -742,19 +1385,24 @@
                 const trajectory = data.trajectory.trajectory;
                 const goalie = data.goalie;
                 
-                this.elements.ball.style.transition = 'none';
-                this.elements.ballShadow.style.transition = 'none';
-                this.elements.goalkeeper.style.transition = 'none';
-                
+                // 门将移动
                 this.animateGoalkeeper(goalie.goalie_x, goalie.goalie_y);
                 
+                // 球的轨迹动画
                 await this.animateBallTrajectory(trajectory);
+                
+                // 检查是否进球并显示门线检测
+                if (data.result === 'goal') {
+                    this.showGoalLineDetection();
+                }
                 
                 this.showResult(data.result, data.message);
                 
                 this.gameState.playerScore = data.player_score;
                 this.gameState.goalieScore = data.goalie_score;
                 this.gameState.gameOver = data.game_over;
+                this.gameState.roundCompleted = true;
+                this.gameState.isRoundActive = false;
                 
                 this.updateUI();
                 
@@ -762,66 +1410,153 @@
                     setTimeout(() => {
                         this.elements.startNextBtn.textContent = '下一回合';
                         this.elements.startNextBtn.style.display = 'block';
-                    }, 2000);
+                    }, 2500);
                 } else {
                     setTimeout(() => {
                         this.showGameOver(data.winner);
-                    }, 2000);
+                    }, 2500);
                 }
             }
 
             async animateSave(data) {
                 const trajectory = data.trajectory.trajectory;
                 
-                this.elements.ball.style.transition = 'none';
-                this.elements.ballShadow.style.transition = 'none';
-                this.elements.goalkeeper.style.transition = 'none';
-                
-                this.animateGoalkeeper(data.goalie_x, data.goalie_y);
-                
-                await this.animateBallTrajectory(trajectory);
-                
-                this.showResult(data.result, data.message);
-                
-                this.gameState.playerScore = data.player_score;
-                this.gameState.goalieScore = data.goalie_score;
-                this.gameState.gameOver = data.game_over;
-                
-                this.updateUI();
-                
-                if (!data.game_over) {
-                    setTimeout(() => {
-                        this.elements.startNextBtn.textContent = '下一回合';
-                        this.elements.startNextBtn.style.display = 'block';
-                    }, 2000);
-                } else {
-                    setTimeout(() => {
-                        this.showGameOver(data.winner);
-                    }, 2000);
-                }
+                // 球的轨迹动画
+                setTimeout(async () => {
+                    await this.animateBallTrajectory(trajectory);
+                    
+                    // 检查是否进球并显示门线检测
+                    if (data.result === 'goal') {
+                        this.showGoalLineDetection();
+                    }
+                    
+                    this.showResult(data.result, data.message);
+                    
+                    this.gameState.playerScore = data.player_score;
+                    this.gameState.goalieScore = data.goalie_score;
+                    this.gameState.gameOver = data.game_over;
+                    this.gameState.roundCompleted = true;
+                    this.gameState.isRoundActive = false;
+                    
+                    this.updateUI();
+                    
+                    if (!data.game_over) {
+                        setTimeout(() => {
+                            this.elements.startNextBtn.textContent = '下一回合';
+                            this.elements.startNextBtn.style.display = 'block';
+                        }, 2500);
+                    } else {
+                        setTimeout(() => {
+                            this.showGameOver(data.winner);
+                        }, 2500);
+                    }
+                }, 100);
             }
 
             animateGoalkeeper(targetX, targetY) {
-                const baseX = 450;
-                const baseY = 35;
+                // 将百分比转换为实际坐标
+                const baseX = 0;
+                const moveX = (targetX / 100) * 4; // 最大移动4米
+                const moveY = (targetY / 100) * 0.5; // 向上移动
                 
-                const newX = baseX + targetX;
-                const newY = baseY - targetY * 0.5;
+                // 简单的动画效果
+                const startX = this.goalie.position.x;
+                const startY = this.goalie.position.y;
+                const duration = 250; // 毫秒
+                const startTime = Date.now();
                 
-                this.elements.goalkeeper.style.transition = 'left 0.3s ease, top 0.3s ease';
-                this.elements.goalkeeper.style.left = newX + 'px';
-                this.elements.goalkeeper.style.top = Math.max(20, newY) + 'px';
+                const animate = () => {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    
+                    // 缓动函数
+                    const easeOut = 1 - Math.pow(1 - progress, 3);
+                    
+                    this.goalie.position.x = startX + (moveX - startX) * easeOut;
+                    this.goalie.position.y = startY + moveY * easeOut;
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(animate);
+                    }
+                };
+                
+                animate();
+            }
+
+            animateStrikerKick() {
+                // 前锋踢球动画
+                const kickDuration = 300;
+                const startTime = Date.now();
+                
+                const animate = () => {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / kickDuration, 1);
+                    
+                    // 简单的踢球动作：身体向前倾斜，腿摆动
+                    if (progress < 0.5) {
+                        // 后摆
+                        this.striker.rotation.x = progress * 0.2;
+                    } else {
+                        // 前踢
+                        this.striker.rotation.x = (1 - progress) * 0.2;
+                    }
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        this.striker.rotation.x = 0;
+                    }
+                };
+                
+                animate();
+            }
+
+            animateGoalieDive(diveX, diveY) {
+                // 门将扑救动画
+                const diveDuration = 300;
+                const startTime = Date.now();
+                
+                const moveX = (diveX / 100) * 4;
+                const moveY = (diveY / 100) * 0.5;
+                
+                const animate = () => {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / diveDuration, 1);
+                    
+                    const easeOut = 1 - Math.pow(1 - progress, 3);
+                    
+                    this.goalie.position.x = moveX * easeOut;
+                    this.goalie.position.y = moveY * easeOut;
+                    
+                    // 扑救时的旋转
+                    if (diveX > 0) {
+                        this.goalie.rotation.z = -progress * 0.5;
+                    } else if (diveX < 0) {
+                        this.goalie.rotation.z = progress * 0.5;
+                    }
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(animate);
+                    }
+                };
+                
+                animate();
             }
 
             async animateBallTrajectory(trajectory) {
-                const fieldRect = this.elements.gameField.getBoundingClientRect();
-                const startX = fieldRect.width / 2;
-                const startY = fieldRect.height - 50;
+                if (!trajectory || trajectory.length === 0) {
+                    return;
+                }
                 
                 return new Promise((resolve) => {
                     let step = 0;
                     const totalSteps = trajectory.length;
-                    const delay = 20;
+                    
+                    const getDelay = (point, nextPoint) => {
+                        if (!nextPoint) return 20;
+                        const timeDiff = nextPoint.time - point.time;
+                        return Math.max(10, Math.min(35, timeDiff * 800));
+                    };
                     
                     const animate = () => {
                         if (step >= totalSteps) {
@@ -830,34 +1565,51 @@
                         }
                         
                         const point = trajectory[step];
+                        const nextPoint = step + 1 < totalSteps ? trajectory[step + 1] : null;
                         
-                        const mappedX = startX + point.y;
-                        const progress = point.progress;
+                        // 将百分比坐标转换为3D世界坐标
+                        // x: -100到100 -> -3.66到3.66米（球门宽度）
+                        // y: 0到100 -> 0到11米（到球门的距离）
+                        // z: 0到100 -> 0到2.44米（高度）
                         
-                        const perspectiveFactor = 1 - progress * 0.3;
-                        const mappedY = startY - (progress * (startY - 80)) + (point.z * 0.3 * (1 - progress));
+                        const worldX = (point.x / 100) * 3.66;
+                        const worldY = (point.y / 100) * 11;
+                        const worldZ = (point.z / 100) * 2.44;
                         
-                        const ballSize = 25 * perspectiveFactor;
-                        const shadowSize = 20 * perspectiveFactor;
-                        const shadowOffset = point.z * 0.5;
+                        // 更新球的位置
+                        this.ball.position.set(
+                            worldX,
+                            Math.max(0.11, worldZ + 0.11), // 确保球不会低于地面
+                            -11 + worldY // 从点球点(-11)向球门(0)移动
+                        );
                         
-                        this.elements.ball.style.left = (mappedX - ballSize / 2) + 'px';
-                        this.elements.ball.style.bottom = (600 - mappedY - ballSize) + 'px';
-                        this.elements.ball.style.width = ballSize + 'px';
-                        this.elements.ball.style.height = ballSize + 'px';
-                        
-                        this.elements.ballShadow.style.left = (mappedX - shadowSize / 2) + 'px';
-                        this.elements.ballShadow.style.bottom = (600 - mappedY - shadowOffset - 5) + 'px';
-                        this.elements.ballShadow.style.width = shadowSize + 'px';
-                        this.elements.ballShadow.style.height = (8 * perspectiveFactor) + 'px';
-                        this.elements.ballShadow.style.opacity = 0.8 * perspectiveFactor;
+                        // 球的旋转动画
+                        this.ball.rotation.x += 0.1;
+                        this.ball.rotation.y += 0.1;
                         
                         step++;
+                        
+                        const delay = getDelay(point, nextPoint);
                         setTimeout(animate, delay);
                     };
                     
                     animate();
                 });
+            }
+
+            showGoalLineDetection() {
+                // 显示门线检测
+                this.elements.goalLineIndicator.textContent = '门线技术：球已完全越过门线！';
+                this.elements.goalLineIndicator.classList.add('show');
+                
+                // 3D指示器
+                this.goalLine3DIndicator.visible = true;
+                
+                // 2秒后隐藏
+                setTimeout(() => {
+                    this.elements.goalLineIndicator.classList.remove('show');
+                    this.goalLine3DIndicator.visible = false;
+                }, 2000);
             }
 
             showResult(result, message) {
@@ -866,33 +1618,40 @@
             }
 
             resetBallPosition() {
-                const fieldRect = this.elements.gameField.getBoundingClientRect();
-                this.elements.ball.style.left = (fieldRect.width / 2 - 12.5) + 'px';
-                this.elements.ball.style.bottom = '50px';
-                this.elements.ball.style.width = '25px';
-                this.elements.ball.style.height = '25px';
-                
-                this.elements.ballShadow.style.left = (fieldRect.width / 2 - 10) + 'px';
-                this.elements.ballShadow.style.bottom = '45px';
-                this.elements.ballShadow.style.width = '20px';
-                this.elements.ballShadow.style.height = '8px';
-                this.elements.ballShadow.style.opacity = '0.8';
+                this.ball.position.set(
+                    this.ballStartPosition.x,
+                    this.ballStartPosition.y,
+                    this.ballStartPosition.z
+                );
+                this.ball.rotation.set(0, 0, 0);
             }
 
             resetGoalkeeperPosition() {
-                this.elements.goalkeeper.style.transition = 'left 0.3s ease, top 0.3s ease';
-                this.elements.goalkeeper.style.left = '50%';
-                this.elements.goalkeeper.style.top = '35px';
+                this.goalie.position.set(
+                    this.goalieStartPosition.x,
+                    this.goalieStartPosition.y,
+                    this.goalieStartPosition.z
+                );
+                this.goalie.rotation.set(0, 0, 0);
+            }
+
+            resetStrikerPosition() {
+                this.striker.position.set(
+                    this.strikerStartPosition.x,
+                    this.strikerStartPosition.y,
+                    this.strikerStartPosition.z
+                );
+                this.striker.rotation.set(0, 0, 0);
             }
 
             showGameOver(winner) {
                 let winnerText = '';
                 if (winner === 'player') {
-                    winnerText = this.gameState.mode === 'player' ? '你赢了！' : 'AI获胜';
+                    winnerText = this.gameState.mode === 'player' ? '🎉 你赢了！🎉' : 'AI前锋获胜';
                 } else if (winner === 'goalie') {
-                    winnerText = this.gameState.mode === 'player' ? '门将获胜' : '你赢了！';
+                    winnerText = this.gameState.mode === 'player' ? '门将获胜' : '🎉 你赢了！🎉';
                 } else {
-                    winnerText = '平局！';
+                    winnerText = '⚖️ 平局！⚖️';
                 }
                 
                 this.elements.winnerText.textContent = winnerText;
@@ -917,6 +1676,7 @@
                 
                 this.resetBallPosition();
                 this.resetGoalkeeperPosition();
+                this.resetStrikerPosition();
                 this.updateUI();
                 
                 this.elements.modeIndicator.classList.add('hidden');
@@ -931,7 +1691,7 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            new PenaltyGame();
+            new PenaltyGame3D();
         });
     </script>
 </body>
