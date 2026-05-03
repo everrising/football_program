@@ -511,6 +511,24 @@
                 this.controls.minDistance = 5;
                 this.controls.maxDistance = 30;
                 this.controls.maxPolarAngle = Math.PI / 2;
+                
+                // Raycaster用于检测鼠标点击的3D位置
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+                
+                // 创建一个不可见的球门平面用于检测点击
+                const goalPlaneGeometry = new THREE.PlaneGeometry(8, 3);
+                const goalPlaneMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00ff00, 
+                    transparent: true, 
+                    opacity: 0.0 
+                });
+                this.goalPlane = new THREE.Mesh(goalPlaneGeometry, goalPlaneMaterial);
+                this.goalPlane.position.set(0, 1.5, 0.05); // 球门线后一点点
+                this.scene.add(this.goalPlane);
+                
+                // 创建瞄准指示器
+                this.createAimIndicator();
 
                 // 灯光
                 this.setupLights();
@@ -1010,6 +1028,34 @@
                 this.goalLine3DIndicator.visible = false;
                 this.scene.add(this.goalLine3DIndicator);
             }
+            
+            createAimIndicator() {
+                // 瞄准指示器 - 一个发光的球体
+                const indicatorGeometry = new THREE.SphereGeometry(0.15, 16, 16);
+                const indicatorMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00ff00,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                this.aimIndicator = new THREE.Mesh(indicatorGeometry, indicatorMaterial);
+                this.aimIndicator.position.set(0, 1.5, 0);
+                this.aimIndicator.visible = false;
+                this.scene.add(this.aimIndicator);
+                
+                // 添加一个更大的半透明光环
+                const ringGeometry = new THREE.RingGeometry(0.2, 0.25, 32);
+                const ringMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00ff00,
+                    transparent: true,
+                    opacity: 0.5,
+                    side: THREE.DoubleSide
+                });
+                this.aimRing = new THREE.Mesh(ringGeometry, ringMaterial);
+                this.aimRing.rotation.x = -Math.PI / 2;
+                this.aimRing.position.set(0, 1.5, 0);
+                this.aimRing.visible = false;
+                this.scene.add(this.aimRing);
+            }
 
             animate() {
                 requestAnimationFrame(() => this.animate());
@@ -1114,26 +1160,89 @@
             handleMouseDown(e) {
                 if (this.gameState.gameOver) return;
                 
+                // 更新鼠标位置
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                
                 if (this.gameState.mode === 'player') {
-                    this.gameState.isCharging = true;
-                    this.gameState.powerStart = Date.now();
+                    // 使用Raycaster检测点击位置
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObject(this.goalPlane);
                     
-                    // 计算瞄准位置
-                    const mousePos = this.getMousePosition(e);
-                    this.gameState.aimX = mousePos.x * 100;
-                    this.gameState.aimY = Math.max(20, (1 - mousePos.y) * 100);
+                    if (intersects.length > 0) {
+                        // 点击在球门区域内
+                        const point = intersects[0].point;
+                        
+                        this.gameState.isCharging = true;
+                        this.gameState.powerStart = Date.now();
+                        
+                        // 计算瞄准位置（转换为后端期望的百分比）
+                        // point.x: -4到4 → -3.66到3.66米 → -100到100
+                        // point.y: 0到3 → 0到2.44米 → 0到100
+                        
+                        const clampedX = Math.max(-3.66, Math.min(3.66, point.x));
+                        const clampedY = Math.max(0, Math.min(2.44, point.y));
+                        
+                        this.gameState.aimX = (clampedX / 3.66) * 100;
+                        this.gameState.aimY = (clampedY / 2.44) * 100;
+                        
+                        // 显示瞄准指示器
+                        this.updateAimIndicator(point);
+                        this.aimIndicator.visible = true;
+                        this.aimRing.visible = true;
+                        
+                        // 禁用OrbitControls，避免干扰
+                        this.controls.enabled = false;
+                        
+                        this.animatePowerBar();
+                    }
+                } else if (this.gameState.mode === 'goalie') {
+                    // 门将模式也使用Raycaster
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObject(this.goalPlane);
                     
-                    this.animatePowerBar();
+                    if (intersects.length > 0 && this.gameState.isRoundActive && !this.gameState.roundCompleted) {
+                        const point = intersects[0].point;
+                        
+                        // 转换为百分比
+                        const diveX = (point.x / 3.66) * 100;
+                        const diveY = (point.y / 2.44) * 100;
+                        
+                        // 门将扑救动画
+                        this.animateGoalieDive(diveX, diveY);
+                        
+                        this.executeGoalieSave(diveX, diveY);
+                    }
                 }
             }
 
             handleMouseMove(e) {
                 if (this.gameState.gameOver) return;
                 
+                // 更新鼠标位置
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                
                 if (this.gameState.mode === 'player' && this.gameState.isCharging) {
-                    const mousePos = this.getMousePosition(e);
-                    this.gameState.aimX = mousePos.x * 100;
-                    this.gameState.aimY = Math.max(20, (1 - mousePos.y) * 100);
+                    // 使用Raycaster检测当前位置
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObject(this.goalPlane);
+                    
+                    if (intersects.length > 0) {
+                        const point = intersects[0].point;
+                        
+                        // 计算瞄准位置
+                        const clampedX = Math.max(-3.66, Math.min(3.66, point.x));
+                        const clampedY = Math.max(0, Math.min(2.44, point.y));
+                        
+                        this.gameState.aimX = (clampedX / 3.66) * 100;
+                        this.gameState.aimY = (clampedY / 2.44) * 100;
+                        
+                        // 更新瞄准指示器位置
+                        this.updateAimIndicator(point);
+                    }
                 }
             }
 
@@ -1142,6 +1251,11 @@
                 
                 if (this.gameState.mode === 'player' && this.gameState.isCharging) {
                     if (!this.gameState.isRoundActive || this.gameState.roundCompleted) {
+                        // 重置状态
+                        this.gameState.isCharging = false;
+                        this.aimIndicator.visible = false;
+                        this.aimRing.visible = false;
+                        this.controls.enabled = true;
                         return;
                     }
                     
@@ -1149,6 +1263,13 @@
                     if (this.gameState.animationFrame) {
                         cancelAnimationFrame(this.gameState.animationFrame);
                     }
+                    
+                    // 隐藏瞄准指示器
+                    this.aimIndicator.visible = false;
+                    this.aimRing.visible = false;
+                    
+                    // 重新启用OrbitControls
+                    this.controls.enabled = true;
                     
                     this.gameState.holdTime = (Date.now() - this.gameState.powerStart) / 1000;
                     this.gameState.power = this.calculatePower(this.gameState.holdTime);
@@ -1159,27 +1280,31 @@
                     this.animateStrikerKick();
                     
                     await this.executePlayerShot();
-                } else if (this.gameState.mode === 'goalie') {
-                    if (!this.gameState.isRoundActive || this.gameState.roundCompleted) {
-                        return;
-                    }
-                    
-                    const mousePos = this.getMousePosition(e);
-                    const diveX = mousePos.x * 80;
-                    const diveY = Math.max(0, (1 - mousePos.y) * 50);
-                    
-                    // 门将扑救动画
-                    this.animateGoalieDive(diveX, diveY);
-                    
-                    await this.executeGoalieSave(diveX, diveY);
                 }
             }
-
-            getMousePosition(e) {
-                const rect = this.renderer.domElement.getBoundingClientRect();
-                const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-                const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-                return { x, y };
+            
+            updateAimIndicator(point) {
+                // 更新瞄准指示器的位置
+                // 限制在球门范围内
+                const clampedX = Math.max(-3.66, Math.min(3.66, point.x));
+                const clampedY = Math.max(0, Math.min(2.44, point.y));
+                
+                this.aimIndicator.position.set(clampedX, clampedY, 0.05);
+                this.aimRing.position.set(clampedX, clampedY, 0.05);
+                
+                // 根据力度改变颜色
+                if (this.gameState.isCharging) {
+                    const elapsed = (Date.now() - this.gameState.powerStart) / 1000;
+                    const power = this.calculatePower(elapsed);
+                    
+                    // 力度越大，颜色越偏向红色
+                    const green = Math.max(0, 255 - Math.floor(power * 2.55));
+                    const red = Math.min(255, Math.floor(power * 2.55));
+                    const color = new THREE.Color(red / 255, green / 255, 0);
+                    
+                    this.aimIndicator.material.color = color;
+                    this.aimRing.material.color = color;
+                }
             }
 
             calculatePower(holdTime) {
@@ -1198,6 +1323,17 @@
                     this.elements.powerBar.style.width = power + '%';
                     this.elements.powerText.textContent = `力度: ${Math.round(power)}%`;
                     
+                    // 更新瞄准指示器的颜色（根据力度）
+                    if (this.aimIndicator.visible) {
+                        // 力度越大，颜色越偏向红色
+                        const green = Math.max(0, 255 - Math.floor(power * 2.55));
+                        const red = Math.min(255, Math.floor(power * 2.55));
+                        const color = new THREE.Color(red / 255, green / 255, 0);
+                        
+                        this.aimIndicator.material.color = color;
+                        this.aimRing.material.color = color;
+                    }
+                    
                     this.gameState.animationFrame = requestAnimationFrame(animate);
                 };
                 animate();
@@ -1205,7 +1341,7 @@
 
             async executePlayerShot() {
                 const targetX = this.gameState.aimX;
-                const targetY = Math.max(10, this.gameState.aimY);
+                const targetY = this.gameState.aimY;
                 
                 try {
                     const response = await fetch('/api/player/shoot', {
